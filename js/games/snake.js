@@ -75,11 +75,14 @@
         c.stroke();
       });
 
+      const isMob = Boolean(Arcade.isMobileMode && Arcade.isMobileMode());
       hud.setControlsHint(
-        '<span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 또는 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동</span>' +
-        '<span><kbd>P</kbd> 일시정지</span>' +
-        '<span><kbd>R</kbd> 다시 시작</span>' +
-        '<span>연속으로 먹으면 최대 x5 콤보!</span>'
+        isMob
+          ? '<span>하단 <b>방향 패드</b> 터치 또는 화면 스와이프로 이동</span><span>연속으로 먹으면 최대 x5 콤보!</span>'
+          : '<span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 또는 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동</span>' +
+            '<span><kbd>P</kbd> 일시정지</span>' +
+            '<span><kbd>R</kbd> 다시 시작</span>' +
+            '<span>연속으로 먹으면 최대 x5 콤보!</span>'
       );
 
       // Reusable occupancy bitset (400 cells, zero Set string allocations!)
@@ -547,19 +550,23 @@
           resetState();
           return;
         }
+      }
+
+      function onStagePointerDown(e) {
         const dirBtn = e.target.closest('[data-dir]');
-        if (dirBtn) {
-          const d = dirBtn.dataset.dir;
-          if (d === 'up') queueDirection(0, -1);
-          if (d === 'down') queueDirection(0, 1);
-          if (d === 'left') queueDirection(-1, 0);
-          if (d === 'right') queueDirection(1, 0);
-        }
+        if (!dirBtn) return;
+        e.preventDefault();
+        const d = dirBtn.dataset.dir;
+        if (d === 'up') queueDirection(0, -1);
+        else if (d === 'down') queueDirection(0, 1);
+        else if (d === 'left') queueDirection(-1, 0);
+        else if (d === 'right') queueDirection(1, 0);
       }
 
       window.addEventListener('keydown', onKeyDown);
       canvas.addEventListener('pointerdown', onPointerDown);
       canvas.addEventListener('pointerup', onPointerUp);
+      stageEl.addEventListener('pointerdown', onStagePointerDown);
       stageEl.addEventListener('click', onStageClick);
 
       resetState();
@@ -579,6 +586,7 @@
           window.removeEventListener('keydown', onKeyDown);
           canvas.removeEventListener('pointerdown', onPointerDown);
           canvas.removeEventListener('pointerup', onPointerUp);
+          stageEl.removeEventListener('pointerdown', onStagePointerDown);
           stageEl.removeEventListener('click', onStageClick);
         }
       };

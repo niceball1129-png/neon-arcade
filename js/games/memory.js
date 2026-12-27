@@ -72,9 +72,12 @@
       const progressEl = stageEl.querySelector('#mem-progress');
       const startBtn = stageEl.querySelector('#mem-start-btn');
 
+      const isMob = Boolean(Arcade.isMobileMode && Arcade.isMobileMode());
       hud.setControlsHint(
-        '<span>패드 클릭 또는 숫자 키 <kbd>1</kbd>~<kbd>' + padCount + '</kbd>로 입력</span>' +
-        '<span>' + (isReverse ? '<b>리버스 모드:</b> 빛난 순서의 <b>거꾸로</b> 입력하세요!' : '빛난 순서 그대로 정확히 입력하세요!') + '</span>'
+        isMob
+          ? '<span>빛난 네온 패드를 <b>터치</b>해 ' + (isReverse ? '<b>거꾸로</b>' : '순서대로') + ' 입력하세요!</span>'
+          : '<span>패드 클릭 또는 숫자 키 <kbd>1</kbd>~<kbd>' + padCount + '</kbd>로 입력</span>' +
+            '<span>' + (isReverse ? '<b>리버스 모드:</b> 빛난 순서의 <b>거꾸로</b> 입력하세요!' : '빛난 순서 그대로 정확히 입력하세요!') + '</span>'
       );
 
       // Persistent pad buttons + reusable progress dots (zero innerHTML rebuilding!)

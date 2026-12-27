@@ -157,7 +157,8 @@
       const cfg = Arcade.Configs ? Arcade.Configs.merge('rhythm', config) : { track: '0', noteSpeed: 'normal', judge: 'normal' };
       let selectedTrackIdx = Math.max(0, Math.min(TRACKS.length - 1, Number(cfg.track) || 0));
       const approachTime = cfg.noteSpeed === 'slow' ? 1.82 : cfg.noteSpeed === 'fast' ? 1.12 : APPROACH_TIME;
-      const judgeScale = cfg.judge === 'relaxed' ? 1.3 : cfg.judge === 'strict' ? 0.76 : 1.0;
+      const isMob = Boolean(Arcade.isMobileMode && Arcade.isMobileMode());
+      const judgeScale = (cfg.judge === 'relaxed' ? 1.3 : cfg.judge === 'strict' ? 0.76 : 1.0) * (isMob ? 1.12 : 1.0);
       const scoreMult = cfg.judge === 'strict' ? 1.3 : cfg.judge === 'relaxed' ? 0.9 : 1.0;
 
       const trackBtnsHtml = TRACKS.map(function (t, i) {
@@ -196,9 +197,11 @@
       const laneBtns = Array.from(stageEl.querySelectorAll('.rhythm-key-btn'));
 
       hud.setControlsHint(
-        '<span><kbd>D</kbd><kbd>F</kbd><kbd>J</kbd><kbd>K</kbd> 또는 <kbd>←</kbd><kbd>↓</kbd><kbd>↑</kbd><kbd>→</kbd> 노트 입력</span>' +
-        '<span><kbd>Space</kbd> / 캔버스 클릭으로 곡 시작</span>' +
-        '<span>20콤보 달성 시 <b>FEVER x2</b> 보너스!</span>'
+        isMob
+          ? '<span>하단 <b>4개 컬러 레인 패드</b>를 비트에 맞춰 터치하세요! (동시 멀티터치 지원)</span><span>20콤보 달성 시 <b>FEVER x2</b> 보너스!</span>'
+          : '<span><kbd>D</kbd><kbd>F</kbd><kbd>J</kbd><kbd>K</kbd> 또는 <kbd>←</kbd><kbd>↓</kbd><kbd>↑</kbd><kbd>→</kbd> 노트 입력</span>' +
+            '<span><kbd>Space</kbd> / 캔버스 클릭으로 곡 시작</span>' +
+            '<span>20콤보 달성 시 <b>FEVER x2</b> 보너스!</span>'
       );
 
       let chart = null;

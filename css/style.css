@@ -196,6 +196,264 @@ button {
   box-shadow: 0 0 10px var(--accent);
 }
 
+.platform-pill {
+  border-color: rgba(56, 189, 248, 0.36);
+  background: rgba(56, 189, 248, 0.1);
+  color: #e0f2fe;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.platform-pill:hover {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: rgba(56, 189, 248, 0.65);
+}
+
+/* Platform Welcome Modal */
+.platform-modal-card {
+  width: min(100%, 660px);
+  padding: 24px 22px 18px;
+  border-color: rgba(56, 189, 248, 0.42);
+  box-shadow: 0 30px 72px rgba(0, 0, 0, 0.8), 0 0 40px rgba(56, 189, 248, 0.16);
+}
+
+.platform-hero {
+  text-align: center;
+  margin-bottom: 18px;
+}
+
+.platform-brand-chip {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(168, 85, 247, 0.22));
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+  margin-bottom: 10px;
+}
+
+.platform-hero h2 {
+  margin: 0 0 6px;
+  font-size: clamp(20px, 3vw, 25px);
+}
+
+.platform-sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.platform-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.platform-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 16px;
+  border-radius: 16px;
+  border: 1.5px solid var(--border);
+  background: rgba(15, 23, 46, 0.85);
+  color: #f8fafc;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.platform-card:hover {
+  transform: translateY(-3px);
+  border-color: #38bdf8;
+  background: rgba(20, 32, 62, 0.96);
+  box-shadow: 0 16px 34px rgba(2, 6, 23, 0.65), 0 0 24px rgba(56, 189, 248, 0.2);
+}
+
+.platform-card.is-recommended {
+  border-color: rgba(56, 189, 248, 0.65);
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.16);
+}
+
+.platform-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.platform-emoji {
+  font-size: 32px;
+  line-height: 1;
+}
+
+.platform-rec {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fde68a;
+}
+
+.platform-card h3 {
+  margin: 2px 0 0;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.platform-card-sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: #38bdf8;
+}
+
+.platform-features {
+  margin: 4px 0 8px;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+  flex: 1;
+}
+
+.platform-cta {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #38bdf8, #818cf8);
+  color: #050814;
+  font-size: 13px;
+  font-weight: 900;
+  text-align: center;
+}
+
+.platform-footer {
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.platform-footer strong {
+  color: #cbd5e1;
+}
+
+/* Shared Mobile Touch Pad & Slider Controls */
+.mobile-touch-pad {
+  display: none;
+  width: 100%;
+  max-width: 520px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1.5px dashed rgba(var(--accent-rgb), 0.55);
+  background: rgba(var(--accent-rgb), 0.1);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+
+.mobile-touch-pad:active {
+  background: rgba(var(--accent-rgb), 0.24);
+  border-color: var(--accent);
+}
+
+.mobile-tap-bar {
+  display: none;
+  width: min(100%, 420px);
+  padding: 15px 18px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(var(--accent-rgb), 0.65);
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.28), rgba(var(--accent-rgb), 0.12));
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 900;
+  cursor: pointer;
+  user-select: none;
+}
+
+.mobile-tap-bar:active {
+  transform: scale(0.97);
+  background: rgba(var(--accent-rgb), 0.42);
+}
+
+.invaders-touch-row {
+  display: none;
+  width: 100%;
+  max-width: 520px;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.invaders-touch-row .mobile-touch-pad {
+  flex: 1;
+}
+
+.invaders-fire-btn {
+  padding: 12px 18px;
+  border-radius: 14px;
+  border: 1.5px solid #22c55e;
+  background: rgba(34, 197, 94, 0.24);
+  color: #f8fafc;
+  font-weight: 900;
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.invaders-fire-btn:active {
+  background: rgba(34, 197, 94, 0.55);
+}
+
+/* Explicit Platform Mode Controls (overrides viewport heuristics!) */
+body.mode-mobile .tetris-touch-bar { display: grid; }
+body.mode-mobile .dodge-nova-btn { display: inline-flex; }
+body.mode-mobile .touch-dpad { display: grid; }
+body.mode-mobile .mobile-touch-pad { display: block; }
+body.mode-mobile .mobile-tap-bar { display: block; }
+body.mode-mobile .invaders-touch-row { display: flex; }
+body.mode-mobile .card-key { display: none; }
+body.mode-mobile .rhythm-key-btn {
+  padding: 19px 0;
+  font-size: 17px;
+  border-width: 2px;
+}
+body.mode-mobile .rhythm-key-btn[data-lane="0"] { border-color: #38bdf8; background: rgba(56, 189, 248, 0.16); }
+body.mode-mobile .rhythm-key-btn[data-lane="1"] { border-color: #a855f7; background: rgba(168, 85, 247, 0.16); }
+body.mode-mobile .rhythm-key-btn[data-lane="2"] { border-color: #ff3b9a; background: rgba(255, 59, 154, 0.16); }
+body.mode-mobile .rhythm-key-btn[data-lane="3"] { border-color: #10f5a0; background: rgba(16, 245, 160, 0.16); }
+body.mode-mobile .aim-canvas { cursor: default; }
+body.mode-mobile .clk-upg-key { display: none; }
+body.mode-mobile .surv-card-key { display: none; }
+
+body.mode-pc .tetris-touch-bar,
+body.mode-pc .dodge-nova-btn,
+body.mode-pc .touch-dpad,
+body.mode-pc .mobile-touch-pad,
+body.mode-pc .mobile-tap-bar,
+body.mode-pc .invaders-touch-row {
+  display: none !important;
+}
+
+@media (max-width: 600px) {
+  .platform-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .stat-pill {
   display: inline-flex;
   align-items: center;
@@ -2102,18 +2360,6 @@ button {
 
 .dodge-nova-btn.is-ready {
   animation: pulsePop 0.7s ease infinite alternate;
-}
-
-@media (pointer: coarse), (max-width: 768px) {
-  .tetris-touch-bar {
-    display: grid;
-  }
-  .dodge-nova-btn {
-    display: inline-flex;
-  }
-  .touch-dpad {
-    display: grid;
-  }
 }
 
 @media (max-width: 640px) {

@@ -62,9 +62,12 @@
         c.stroke();
       });
 
+      const isMob = Boolean(Arcade.isMobileMode && Arcade.isMobileMode());
       hud.setControlsHint(
-        '<span><kbd>마우스 클릭</kbd>으로 타겟 저격 (정중앙 명중 시 <b>BULLSEYE</b> 보너스!)</span>' +
-        '<span>연속 명중 시 최대 <b>x5 콤보</b> · 빨간 폭탄은 피하세요</span>'
+        isMob
+          ? '<span>나타나는 타겟을 손가락으로 빠르게 터치하세요! (터치 판정 보정 적용)</span><span>빨간 폭탄(✕)은 피하고 황금 타겟으로 +1.5초 확보!</span>'
+          : '<span><kbd>마우스 클릭</kbd>으로 타겟 저격 (정중앙 명중 시 <b>BULLSEYE</b> 보너스!)</span>' +
+            '<span>연속 명중 시 최대 <b>x5 콤보</b> · 빨간 폭탄은 피하세요</span>'
       );
 
       let targets = [];
@@ -205,7 +208,7 @@
           const t = targets[i];
           const dx = x - t.x;
           const dy = y - t.y;
-          const hitR = t.r + 3;
+          const hitR = isMob ? (t.r * 1.14 + 4) : (t.r + 3);
           const d2 = dx * dx + dy * dy;
           if (d2 <= hitR * hitR) {
             GFX.swapRemove(targets, i);
@@ -463,7 +466,7 @@
         const p = toCanvasCoords(e);
         cursor.x = p.x;
         cursor.y = p.y;
-        cursor.inside = e.pointerType !== 'touch';
+        cursor.inside = !isMob && e.pointerType !== 'touch';
       }
 
       function onPointerLeave() { cursor.inside = false; }
@@ -473,7 +476,7 @@
         const p = toCanvasCoords(e);
         cursor.x = p.x;
         cursor.y = p.y;
-        cursor.inside = e.pointerType !== 'touch';
+        cursor.inside = !isMob && e.pointerType !== 'touch';
         handleShot(p.x, p.y);
       }
 

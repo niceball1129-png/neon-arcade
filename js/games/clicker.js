@@ -88,9 +88,12 @@
       const shopEl = stageEl.querySelector('#clk-shop');
       const finishBtn = stageEl.querySelector('#clk-finish');
 
+      const isMob = Boolean(Arcade.isMobileMode && Arcade.isMobileMode());
       hud.setControlsHint(
-        '<span>코어 클릭 또는 <kbd>Space</kbd>로 에너지 생산 (연타 시 <b>FEVER x3</b> 발동!)</span>' +
-        '<span>숫자 키 <kbd>1</kbd>~<kbd>6</kbd>으로 업그레이드 즉시 구매 · 황금 <b>SURGE</b> 버튼 포착!</span>'
+        isMob
+          ? '<span>원자로 코어를 빠르게 연타해 <b>FEVER x3</b> 발동!</span><span>아래 업그레이드 카드와 황금 <b>★ SURGE</b>를 터치하세요</span>'
+          : '<span>코어 클릭 또는 <kbd>Space</kbd>로 에너지 생산 (연타 시 <b>FEVER x3</b> 발동!)</span>' +
+            '<span>숫자 키 <kbd>1</kbd>~<kbd>6</kbd>으로 업그레이드 즉시 구매 · 황금 <b>SURGE</b> 버튼 포착!</span>'
       );
 
       // Pre-allocated DOM pool for floating numbers (zero createElement/remove/setTimeout during rapid clicks!)

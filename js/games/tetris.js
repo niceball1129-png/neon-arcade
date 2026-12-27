@@ -136,10 +136,13 @@
         c.strokeRect(BOARD_X - 1, BOARD_Y - 1, bw + 2, bh + 2);
       });
 
+      const isMob = Boolean(Arcade.isMobileMode && Arcade.isMobileMode());
       hud.setControlsHint(
-        '<span><kbd>←</kbd><kbd>→</kbd> 이동 · <kbd>↓</kbd> 소프트 드롭</span>' +
-        '<span><kbd>↑</kbd>/<kbd>X</kbd> 회전 · <kbd>Z</kbd> 역회전</span>' +
-        '<span><kbd>Space</kbd> 하드 드롭 · <kbd>C</kbd>/<kbd>Shift</kbd> 홀드</span>'
+        isMob
+          ? '<span>하단 <b>터치 컨트롤러</b>로 이동·회전·드롭·홀드 조작</span><span>화면 탭(회전) · 좌우/아래 스와이프도 지원!</span>'
+          : '<span><kbd>←</kbd><kbd>→</kbd> 이동 · <kbd>↓</kbd> 소프트 드롭</span>' +
+            '<span><kbd>↑</kbd>/<kbd>X</kbd> 회전 · <kbd>Z</kbd> 역회전</span>' +
+            '<span><kbd>Space</kbd> 하드 드롭 · <kbd>C</kbd>/<kbd>Shift</kbd> 홀드</span>'
       );
 
       let board = [];

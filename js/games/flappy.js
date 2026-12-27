@@ -35,6 +35,7 @@
       let mode = cfg.difficulty; // 'easy' | 'normal' | 'hard'
       const movingRule = cfg.movingPipes || 'late';
 
+      const isMob = Boolean(Arcade.isMobileMode && Arcade.isMobileMode());
       stageEl.innerHTML =
         '<div class="game-toolbar">' +
           '<div class="toolbar-group">' +
@@ -47,9 +48,11 @@
             '<span class="toolbar-label">움직이는 파이프: <b>' + (movingRule === 'always' ? '항상' : movingRule === 'off' ? '끄기' : '6게이트 이후') + '</b></span>' +
           '</div>' +
         '</div>' +
-        '<canvas class="game-canvas" width="560" height="460"></canvas>';
+        '<canvas class="game-canvas" width="560" height="460"></canvas>' +
+        '<button id="flappy-tap-bar" class="mobile-tap-bar" type="button">🪽 화면 또는 여기를 탭해 상승!</button>';
 
       const canvas = stageEl.querySelector('canvas');
+      const tapBar = stageEl.querySelector('#flappy-tap-bar');
       const ctx = GFX.setupCanvas(canvas, W, H, 'min(100%, 560px)');
 
       // Bake sky gradient once (eliminates per-frame createLinearGradient!)
@@ -62,8 +65,10 @@
       });
 
       hud.setControlsHint(
-        '<span><kbd>Space</kbd> · <kbd>↑</kbd> · <kbd>W</kbd> 또는 화면 클릭으로 상승</span>' +
-        '<span><kbd>P</kbd> 일시정지 · <kbd>R</kbd> 재시작</span>'
+        isMob
+          ? '<span>화면이나 하단 <b>🪽 상승 버튼</b>을 리듬감 있게 탭하세요!</span>'
+          : '<span><kbd>Space</kbd> · <kbd>↑</kbd> · <kbd>W</kbd> 또는 화면 클릭으로 상승</span>' +
+            '<span><kbd>P</kbd> 일시정지 · <kbd>R</kbd> 재시작</span>'
       );
 
       let bird = null;
@@ -496,6 +501,7 @@
 
       window.addEventListener('keydown', onKeyDown);
       canvas.addEventListener('pointerdown', onCanvasDown);
+      if (tapBar) tapBar.addEventListener('pointerdown', onCanvasDown);
       stageEl.addEventListener('click', onStageClick);
 
       resetGame();
@@ -514,6 +520,7 @@
           cancelAnimationFrame(rafId);
           window.removeEventListener('keydown', onKeyDown);
           canvas.removeEventListener('pointerdown', onCanvasDown);
+          if (tapBar) tapBar.removeEventListener('pointerdown', onCanvasDown);
           stageEl.removeEventListener('click', onStageClick);
         }
       };

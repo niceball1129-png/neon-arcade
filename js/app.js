@@ -24,6 +24,14 @@
     activeGameTitle: document.getElementById('active-game-title'),
     headerCoins: document.getElementById('header-coins'),
     headerBadgeCount: document.getElementById('header-badge-count'),
+    btnPlatform: document.getElementById('btn-platform'),
+    platformIcon: document.getElementById('platform-icon'),
+    platformLabel: document.getElementById('platform-label'),
+    platformModal: document.getElementById('platform-modal'),
+    btnChoosePc: document.getElementById('btn-choose-pc'),
+    btnChooseMobile: document.getElementById('btn-choose-mobile'),
+    recPc: document.getElementById('rec-pc'),
+    recMobile: document.getElementById('rec-mobile'),
     btnBadges: document.getElementById('btn-badges'),
     btnSound: document.getElementById('btn-sound'),
     soundIcon: document.getElementById('sound-icon'),
@@ -110,9 +118,77 @@
   let setupModalGameId = null;
   let setupDraftConfig = null;
   let autoPausedBySetup = false;
+  let autoPausedByPlatform = false;
+  let currentPlatform = 'pc';
   const savedConfigs = Object.create(null);
   const hubCardCache = new Map();
   let hubCardsBuilt = false;
+
+  function detectRecommendedPlatform() {
+    const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+    const touchCapable = (navigator && navigator.maxTouchPoints > 0) && window.innerWidth <= 920;
+    return (coarse || touchCapable) ? 'mobile' : 'pc';
+  }
+
+  window.Arcade.getPlatform = function () { return currentPlatform; };
+  window.Arcade.isMobileMode = function () { return currentPlatform === 'mobile'; };
+
+  function applyPlatformUI(mode) {
+    currentPlatform = mode === 'mobile' ? 'mobile' : 'pc';
+    document.body.classList.toggle('mode-mobile', currentPlatform === 'mobile');
+    document.body.classList.toggle('mode-pc', currentPlatform === 'pc');
+    el.platformIcon.textContent = currentPlatform === 'mobile' ? '📱' : '💻';
+    el.platformLabel.textContent = currentPlatform === 'mobile' ? '모바일' : 'PC';
+    el.btnChoosePc.classList.toggle('selected', currentPlatform === 'pc');
+    el.btnChooseMobile.classList.toggle('selected', currentPlatform === 'mobile');
+  }
+
+  function openPlatformModal(isFirstVisit) {
+    const rec = detectRecommendedPlatform();
+    el.recPc.classList.toggle('hidden', rec !== 'pc');
+    el.recMobile.classList.toggle('hidden', rec !== 'mobile');
+    el.btnChoosePc.classList.toggle('is-recommended', rec === 'pc');
+    el.btnChooseMobile.classList.toggle('is-recommended', rec === 'mobile');
+
+    autoPausedByPlatform = false;
+    if (!isFirstVisit && activeGameId && activeController && !isGameOverShown && !activeController.isPaused()) {
+      activeController.togglePause();
+      if (activeController.isPaused()) autoPausedByPlatform = true;
+    }
+    el.platformModal.dataset.firstVisit = isFirstVisit ? '1' : '0';
+    el.platformModal.classList.remove('hidden');
+  }
+
+  function closePlatformModal(resumeIfAutoPaused) {
+    el.platformModal.classList.add('hidden');
+    blurActive();
+    const shouldResume = resumeIfAutoPaused !== false && autoPausedByPlatform;
+    autoPausedByPlatform = false;
+    if (shouldResume && activeController && activeController.isPaused() && !isGameOverShown) {
+      activeController.togglePause();
+    }
+  }
+
+  function selectPlatform(mode) {
+    const changed = mode !== currentPlatform;
+    const wasAutoPaused = autoPausedByPlatform;
+    Arcade.Storage.setPlatform(mode);
+    applyPlatformUI(mode);
+    closePlatformModal(false);
+    Arcade.Audio.unlock();
+    Arcade.Audio.playClick();
+    showToast(mode === 'mobile' ? '📱 모바일 터치 모드로 전환되었습니다!' : '💻 PC 키보드·마우스 모드로 전환되었습니다!', 'info');
+
+    // If switched while playing a game, remount cleanly with new platform controls!
+    if (activeGameId && changed) {
+      delete savedConfigs[activeGameId];
+      launchGame(activeGameId);
+    } else if (activeGameId && wasAutoPaused) {
+      if (activeController && activeController.isPaused() && !isGameOverShown) {
+        activeController.togglePause();
+      }
+    }
+  }
 
   const numFormatter = typeof Intl !== 'undefined' && Intl.NumberFormat
     ? new Intl.NumberFormat('ko-KR')
@@ -678,6 +754,17 @@
     openHub();
   });
   el.btnSound.addEventListener('click', toggleSound);
+  el.btnPlatform.addEventListener('click', function () {
+    Arcade.Audio.playClick();
+    openPlatformModal(false);
+  });
+  el.btnChoosePc.addEventListener('click', function () { selectPlatform('pc'); });
+  el.btnChooseMobile.addEventListener('click', function () { selectPlatform('mobile'); });
+  el.platformModal.addEventListener('click', function (e) {
+    if (e.target === el.platformModal && el.platformModal.dataset.firstVisit !== '1') {
+      closePlatformModal(true);
+    }
+  });
   el.btnBadges.addEventListener('click', openBadgesModal);
   el.btnCloseBadges.addEventListener('click', closeBadgesModal);
   el.btnCloseBadgesBottom.addEventListener('click', closeBadgesModal);
@@ -783,6 +870,23 @@
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
+    if (!el.platformModal.classList.contains('hidden')) {
+      if (e.code === 'Escape' || e.key === 'Escape') {
+        if (el.platformModal.dataset.firstVisit !== '1') {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          closePlatformModal(true);
+        }
+      } else if (e.code === 'Digit1') {
+        e.preventDefault();
+        selectPlatform('pc');
+      } else if (e.code === 'Digit2') {
+        e.preventDefault();
+        selectPlatform('mobile');
+      }
+      return;
+    }
+
     if (!el.guideModal.classList.contains('hidden')) {
       if (e.code === 'Escape' || e.key === 'Escape' || e.code === 'KeyH') {
         e.preventDefault();
@@ -875,7 +979,16 @@
     }
   });
 
-  // Initialize
+  // Initialize platform mode (show selector modal on very first visit!)
   syncSoundUI();
+  const savedPlatform = Arcade.Storage.getPlatform();
+  if (savedPlatform) {
+    applyPlatformUI(savedPlatform);
+  } else {
+    applyPlatformUI(detectRecommendedPlatform());
+  }
   openHub();
+  if (!savedPlatform) {
+    openPlatformModal(true);
+  }
 })();

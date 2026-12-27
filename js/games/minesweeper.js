@@ -49,10 +49,13 @@
 
       const gridEl = stageEl.querySelector('#mines-grid');
 
+      const isMob = Boolean(Arcade.isMobileMode && Arcade.isMobileMode());
       hud.setControlsHint(
-        '<span><kbd>좌클릭</kbd> 칸 열기 / 열린 숫자 클릭 시 주변 자동 열기</span>' +
-        '<span><kbd>우클릭</kbd> 또는 <b>🚩 깃발 모드</b>로 지뢰 표시</span>' +
-        '<span>첫 클릭은 항상 안전한 빈 구역이 열립니다</span>'
+        isMob
+          ? '<span>상단 <b>⛏️ 열기 / 🚩 깃발</b> 버튼으로 전환하며 칸을 터치하세요</span><span>열린 숫자를 터치하면 주변 안전 칸이 한꺼번에 열립니다!</span>'
+          : '<span><kbd>좌클릭</kbd> 칸 열기 / 열린 숫자 클릭 시 주변 자동 열기</span>' +
+            '<span><kbd>우클릭</kbd> 또는 <b>🚩 깃발 모드</b>로 지뢰 표시</span>' +
+            '<span>첫 클릭은 항상 안전한 빈 구역이 열립니다</span>'
       );
 
       let cols = 9;

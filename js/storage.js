@@ -46,6 +46,7 @@
       plays: plays,
       totalCoins: 0,
       muted: false,
+      platform: null,
       badges: []
     };
   }
@@ -63,6 +64,7 @@
         plays: Object.assign(base.plays, parsed.plays || {}),
         totalCoins: Number(parsed.totalCoins) || 0,
         muted: Boolean(parsed.muted),
+        platform: parsed.platform === 'mobile' || parsed.platform === 'pc' ? parsed.platform : null,
         badges: Array.isArray(parsed.badges) ? parsed.badges : []
       };
     } catch (e) {
@@ -110,6 +112,13 @@
     },
     setMuted: function (val) {
       state.muted = Boolean(val);
+      save();
+    },
+    getPlatform: function () {
+      return state.platform;
+    },
+    setPlatform: function (mode) {
+      state.platform = mode === 'mobile' ? 'mobile' : 'pc';
       save();
     },
     getTotalPlays: function () {
@@ -198,8 +207,10 @@
     },
     resetAll: function () {
       const keepMuted = state.muted;
+      const keepPlatform = state.platform;
       state = defaultState();
       state.muted = keepMuted;
+      state.platform = keepPlatform;
       save();
     }
   };

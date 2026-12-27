@@ -71,10 +71,14 @@
       const undoBtn = stageEl.querySelector('#g2048-undo');
       const winBanner = stageEl.querySelector('#g2048-win-banner');
 
+      const isMob = Boolean(Arcade.isMobileMode && Arcade.isMobileMode());
       hud.setControlsHint(
-        '<span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 또는 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 타일 밀기</span>' +
-        '<span>마우스 드래그 / 스와이프 지원</span>' +
-        '<span><kbd>Z</kbd> 한 수 되돌리기</span>'
+        isMob
+          ? '<span>보드 위를 <b>상하좌우로 스와이프</b>해 같은 숫자를 합치세요!</span>' +
+            (allowUndo ? '<span>실수했다면 상단 <b>↩ 되돌리기</b> 버튼 터치</span>' : '')
+          : '<span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 또는 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 타일 밀기</span>' +
+            '<span>마우스 드래그 / 스와이프 지원</span>' +
+            (allowUndo ? '<span><kbd>Z</kbd> 한 수 되돌리기</span>' : '')
       );
 
       let grid = [];

@@ -52,10 +52,13 @@
       const novaBtn = stageEl.querySelector('#dodge-nova-btn');
       const ctx = GFX.setupCanvas(canvas, W, H, 'min(100%, 680px)');
 
+      const isMob = Boolean(Arcade.isMobileMode && Arcade.isMobileMode());
       hud.setControlsHint(
-        '<span><kbd>마우스</kbd> 또는 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / 방향키로 회피</span>' +
-        '<span><kbd>Space</kbd> / 클릭: <b>NOVA 충격파</b> (100% 충전 시)</span>' +
-        '<span>탄막에 스치면 <b>GRAZE</b> 보너스!</span>'
+        isMob
+          ? '<span>화면을 드래그해 기체 회피 (손가락 위쪽으로 시야 확보!)</span><span>게이지 100% 시 하단 <b>⚡ NOVA 충격파</b> 버튼 터치!</span>'
+          : '<span><kbd>마우스</kbd> 또는 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / 방향키로 회피</span>' +
+            '<span><kbd>Space</kbd> / 클릭: <b>NOVA 충격파</b> (100% 충전 시)</span>' +
+            '<span>탄막에 스치면 <b>GRAZE</b> 보너스!</span>'
       );
 
       let player = { x: W / 2, y: H / 2, vx: 0, vy: 0, angle: -Math.PI / 2, hitR: 5.5, invuln: 0 };
@@ -687,27 +690,28 @@
 
       function getCanvasPos(e) {
         const rect = canvas.getBoundingClientRect();
+        const thumbLift = (isMob || e.pointerType === 'touch') ? 38 : 0;
         return {
           x: ((e.clientX - rect.left) / rect.width) * W,
-          y: ((e.clientY - rect.top) / rect.height) * H
+          y: Math.max(18, ((e.clientY - rect.top) / rect.height) * H - thumbLift)
         };
       }
 
       function onPointerMove(e) {
-        if ((inputMode !== 'hybrid' && e.pointerType !== 'touch') || paused || over) return;
+        if ((inputMode !== 'hybrid' && !isMob && e.pointerType !== 'touch') || paused || over) return;
         pointerTarget = getCanvasPos(e);
         usingPointer = true;
       }
 
       function onPointerDown(e) {
         if (paused || over) return;
-        if (inputMode === 'hybrid' || e.pointerType === 'touch') {
+        if (inputMode === 'hybrid' || isMob || e.pointerType === 'touch') {
           pointerTarget = getCanvasPos(e);
           usingPointer = true;
         }
         if (!started) { beginRun(); return; }
-        // On touch devices, dragging steers; use the dedicated NOVA button so dragging doesn't misfire!
-        if (e.pointerType !== 'touch') triggerNova();
+        // In Mobile mode or touch, use the dedicated NOVA button so dragging never misfires!
+        if (!isMob && e.pointerType !== 'touch') triggerNova();
       }
 
       function onNovaBtnClick(e) {

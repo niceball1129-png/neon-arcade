@@ -487,6 +487,12 @@
           out[opt.key] = opt.default;
         });
       }
+      // Platform-smart defaults for Mobile Mode
+      if (window.Arcade && typeof window.Arcade.isMobileMode === 'function' && window.Arcade.isMobileMode()) {
+        if (gameId === 'survivor') out.inputMode = 'mouse';
+        if (gameId === 'dodge') out.inputMode = 'hybrid';
+        if (gameId === 'invaders') out.fireMode = 'auto';
+      }
       return out;
     },
     merge: function (gameId, partial) {

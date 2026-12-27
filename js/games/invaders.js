@@ -41,6 +41,7 @@
       const enemySpdMult = diff === 'easy' ? 0.82 : diff === 'hard' ? 1.24 : 1.0;
       const scoreMult = (diff === 'hard' ? 1.5 : diff === 'easy' ? 0.85 : 1.0) * (useShields ? 1.0 : 1.3);
 
+      const isMob = Boolean(Arcade.isMobileMode && Arcade.isMobileMode());
       const diffLbl = diff === 'easy' ? '쉬움' : diff === 'hard' ? '어려움 (1.5x)' : '보통';
       stageEl.innerHTML =
         '<div class="game-toolbar">' +
@@ -48,9 +49,15 @@
             '<span class="toolbar-label">난이도: <b>' + diffLbl + '</b> · ' + (autoFire ? '자동 연사' : '수동 발사(Space)') + ' · 방어막 ' + (useShields ? 'ON' : 'OFF(1.3x)') + '</span>' +
           '</div>' +
         '</div>' +
-        '<canvas class="game-canvas" width="680" height="480"></canvas>';
+        '<canvas class="game-canvas" width="680" height="480"></canvas>' +
+        '<div class="invaders-touch-row">' +
+          '<div id="inv-touch-pad" class="mobile-touch-pad">◀ 좌우로 드래그해 전투기 조종 ▶</div>' +
+          (!autoFire ? '<button id="inv-fire-btn" class="invaders-fire-btn" type="button">🔥 발사</button>' : '') +
+        '</div>';
 
       const canvas = stageEl.querySelector('canvas');
+      const touchPad = stageEl.querySelector('#inv-touch-pad');
+      const fireBtn = stageEl.querySelector('#inv-fire-btn');
       const ctx = GFX.setupCanvas(canvas, W, H, 'min(100%, 680px)');
 
       // Pre-bake 2 animation frames per alien row color (+ white flash) so 40 aliens = 40 drawImage blits!
@@ -80,9 +87,11 @@
       alienSpriteCache['#ffffff'] = [bakeAlienSprite('#ffffff', 0), bakeAlienSprite('#ffffff', 2)];
 
       hud.setControlsHint(
-        '<span><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> 또는 마우스로 전투기 이동</span>' +
-        '<span>' + (autoFire ? '자동 연사 활성화 · <kbd>Space</kbd>로 시작' : '<kbd>Space</kbd> / 클릭으로 레이저 발사') + '</span>' +
-        '<span>상단 빨간 <b>UFO</b> 격추 시 8초간 트리플 레이저 발동!</span>'
+        isMob
+          ? '<span>하단 <b>슬라이드 패드</b>를 좌우로 드래그해 전투기 조종 (' + (autoFire ? '자동 연사!' : '우측 🔥 발사 버튼') + ')</span><span>빨간 <b>UFO</b> 격추 시 트리플 레이저 발동!</span>'
+          : '<span><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> 또는 마우스로 전투기 이동</span>' +
+            '<span>' + (autoFire ? '자동 연사 활성화 · <kbd>Space</kbd>로 시작' : '<kbd>Space</kbd> / 클릭으로 레이저 발사') + '</span>' +
+            '<span>상단 빨간 <b>UFO</b> 격추 시 8초간 트리플 레이저 발동!</span>'
       );
 
       let player = { x: W / 2, y: H - 34, w: 36, h: 16, invuln: 0, fireCd: 0, tripleTimer: 0 };
@@ -611,16 +620,28 @@
         else if (c === 'Space') keys.fire = false;
       }
 
-      function onPointerMove(e) {
+      function moveFromEl(clientX, refEl) {
         if (paused || over) return;
-        const rect = canvas.getBoundingClientRect();
+        const rect = (refEl || canvas).getBoundingClientRect();
         if (!rect.width) return;
-        const rel = ((e.clientX - rect.left) / rect.width) * W;
+        const rel = ((clientX - rect.left) / rect.width) * W;
         player.x = Math.max(24, Math.min(W - 24, rel));
       }
 
+      function onPointerMove(e) { moveFromEl(e.clientX, canvas); }
       function onPointerDown(e) {
-        onPointerMove(e);
+        moveFromEl(e.clientX, canvas);
+        if (!started && !over) beginRun();
+        keys.fire = true;
+      }
+      function onPadMove(e) { e.preventDefault(); moveFromEl(e.clientX, touchPad); }
+      function onPadDown(e) {
+        e.preventDefault();
+        moveFromEl(e.clientX, touchPad);
+        if (!started && !over) beginRun();
+      }
+      function onFireBtnDown(e) {
+        e.preventDefault();
         if (!started && !over) beginRun();
         keys.fire = true;
       }
@@ -631,6 +652,11 @@
       window.addEventListener('keyup', onKeyUp);
       canvas.addEventListener('pointermove', onPointerMove);
       canvas.addEventListener('pointerdown', onPointerDown);
+      if (touchPad) {
+        touchPad.addEventListener('pointermove', onPadMove);
+        touchPad.addEventListener('pointerdown', onPadDown);
+      }
+      if (fireBtn) fireBtn.addEventListener('pointerdown', onFireBtnDown);
       window.addEventListener('pointerup', onPointerUp);
 
       resetGame();
@@ -651,6 +677,11 @@
           window.removeEventListener('keyup', onKeyUp);
           canvas.removeEventListener('pointermove', onPointerMove);
           canvas.removeEventListener('pointerdown', onPointerDown);
+          if (touchPad) {
+            touchPad.removeEventListener('pointermove', onPadMove);
+            touchPad.removeEventListener('pointerdown', onPadDown);
+          }
+          if (fireBtn) fireBtn.removeEventListener('pointerdown', onFireBtnDown);
           window.removeEventListener('pointerup', onPointerUp);
         }
       };

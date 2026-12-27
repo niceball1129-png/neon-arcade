@@ -67,10 +67,15 @@
         c.stroke();
       });
 
+      const isMob = Boolean(Arcade.isMobileMode && Arcade.isMobileMode());
       hud.setControlsHint(
-        is2P
-          ? '<span>1P(좌): <kbd>W</kbd><kbd>S</kbd> · 2P(우): <kbd>↑</kbd><kbd>↓</kbd></span><span><kbd>Space</kbd> / 클릭으로 서브 시작</span>'
-          : '<span><kbd>마우스</kbd> 또는 <kbd>W</kbd><kbd>S</kbd> / <kbd>↑</kbd><kbd>↓</kbd> 패들 이동</span><span>패들을 움직이며 공을 치면 <b>스핀 커브</b>가 걸립니다!</span>'
+        isMob
+          ? (is2P
+              ? '<span><b>2P 분할 터치:</b> 왼쪽 절반 드래그(1P) · 오른쪽 절반 드래그(2P)</span><span>화면을 탭해 경기 시작!</span>'
+              : '<span>화면 왼쪽을 위아래로 드래그해 패들을 조종하세요</span><span>패들을 움직이며 치면 <b>스핀 커브</b> 발동!</span>')
+          : (is2P
+              ? '<span>1P(좌): <kbd>W</kbd><kbd>S</kbd> · 2P(우): <kbd>↑</kbd><kbd>↓</kbd></span><span><kbd>Space</kbd> / 클릭으로 서브 시작</span>'
+              : '<span><kbd>마우스</kbd> 또는 <kbd>W</kbd><kbd>S</kbd> / <kbd>↑</kbd><kbd>↓</kbd> 패들 이동</span><span>패들을 움직이며 공을 치면 <b>스핀 커브</b>가 걸립니다!</span>')
       );
 
       const PADDLE_W = 12;
@@ -463,6 +468,13 @@
         ctx.globalAlpha = 1;
 
         if (!started && !over) {
+          if (is2P && isMob) {
+            ctx.fillStyle = 'rgba(20, 184, 166, 0.25)';
+            ctx.font = '800 13px sans-serif';
+            ctx.fillText('◀ 1P 터치 영역', W * 0.25, H / 2 - 24);
+            ctx.fillStyle = 'rgba(251, 113, 133, 0.25)';
+            ctx.fillText('2P 터치 영역 ▶', W * 0.75, H / 2 - 24);
+          }
           ctx.fillStyle = 'rgba(6, 10, 22, 0.78)';
           ctx.fillRect(W / 2 - 190, H / 2 + 44, 380, 74);
           ctx.strokeStyle = 'rgba(20, 184, 166, 0.6)';
@@ -470,10 +482,16 @@
           ctx.strokeRect(W / 2 - 190, H / 2 + 44, 380, 74);
           ctx.fillStyle = '#f8fafc';
           ctx.font = '800 17px sans-serif';
-          ctx.fillText('클릭 또는 SPACE 키로 경기 시작!', W / 2, H / 2 + 76);
+          ctx.fillText(isMob ? '화면을 탭해 경기 시작!' : '클릭 또는 SPACE 키로 경기 시작!', W / 2, H / 2 + 76);
           ctx.fillStyle = '#94a3b8';
           ctx.font = '600 12px sans-serif';
-          ctx.fillText(is2P ? '1P: W/S · 2P: ↑/↓ (' + targetScore + '점 선취)' : modeLabel + ' · ' + targetScore + '점 먼저 달성 시 승리!', W / 2, H / 2 + 100);
+          ctx.fillText(
+            is2P
+              ? (isMob ? '좌/우 화면 분할 멀티터치 · ' + targetScore + '점 선취' : '1P: W/S · 2P: ↑/↓ (' + targetScore + '점 선취)')
+              : modeLabel + ' · ' + targetScore + '점 먼저 달성 시 승리!',
+            W / 2,
+            H / 2 + 100
+          );
         }
 
         ctx.restore();
@@ -531,7 +549,7 @@
         const ry = ((e.clientY - rect.top) / rect.height) * H;
         if (!is2P) {
           mouseY = ry;
-        } else if (e.pointerType === 'touch') {
+        } else if (isMob || e.pointerType === 'touch') {
           let side = touchSides.get(e.pointerId);
           if (!side && isDown) {
             side = rx < W * 0.5 ? 1 : 2;

@@ -164,10 +164,13 @@
       const cardsEl = stageEl.querySelector('#surv-cards');
       const weaponsEl = stageEl.querySelector('#surv-weapons');
 
+      const isMob = Boolean(Arcade.isMobileMode && Arcade.isMobileMode());
       hud.setControlsHint(
-        '<span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / 방향키 이동 (무기는 자동 공격!)</span>' +
-        '<span>레벨업 시 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 또는 클릭으로 스킬 선택</span>' +
-        '<span>30초마다 엘리트 보스 등장 · 처치 시 회복 코어 드롭</span>'
+        isMob
+          ? '<span>화면을 터치·드래그해 <b>가상 조이스틱</b>으로 이동 (공격 자동!)</span><span>레벨업 시 원하는 스킬 카드를 터치해 선택하세요</span>'
+          : '<span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / 방향키 이동 (무기는 자동 공격!)</span>' +
+            '<span>레벨업 시 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 또는 클릭으로 스킬 선택</span>' +
+            '<span>30초마다 엘리트 보스 등장 · 처치 시 회복 코어 드롭</span>'
       );
 
       let player = null;
@@ -183,7 +186,9 @@
 
       let keys = { up: false, down: false, left: false, right: false };
       let mousePos = null;
-      let touchDragging = false;
+      let joyActive = false;
+      let joyOrigin = { x: 0, y: 0 };
+      let joyCur = { x: 0, y: 0 };
 
       let score = 0;
       let kills = 0;
@@ -585,7 +590,18 @@
           player.x += (mx / mag) * player.speed * dt;
           player.y += (my / mag) * player.speed * dt;
           player.facing = Math.atan2(my, mx);
-        } else if ((inputMode === 'mouse' || touchDragging) && mousePos) {
+        } else if (joyActive) {
+          const jdx = joyCur.x - joyOrigin.x;
+          const jdy = joyCur.y - joyOrigin.y;
+          const jd2 = jdx * jdx + jdy * jdy;
+          if (jd2 > 25) {
+            const jd = Math.sqrt(jd2);
+            const thrust = Math.min(1, jd / 44);
+            player.x += (jdx / jd) * player.speed * thrust * dt;
+            player.y += (jdy / jd) * player.speed * thrust * dt;
+            player.facing = Math.atan2(jdy, jdx);
+          }
+        } else if (inputMode === 'mouse' && mousePos) {
           const dx = mousePos.x - player.x;
           const dy = mousePos.y - player.y;
           const d2 = dx * dx + dy * dy;
@@ -996,6 +1012,27 @@
         }
         ctx.globalAlpha = 1;
 
+        // Floating Virtual Joystick ring (Mobile / Touch steering)
+        if (joyActive && !over && !choosingUpgrade) {
+          const jdx = joyCur.x - joyOrigin.x;
+          const jdy = joyCur.y - joyOrigin.y;
+          const jd = Math.sqrt(jdx * jdx + jdy * jdy) || 1;
+          const clamp = Math.min(44, jd);
+          const kx = joyOrigin.x + (jdx / jd) * clamp;
+          const ky = joyOrigin.y + (jdy / jd) * clamp;
+
+          ctx.strokeStyle = 'rgba(249, 115, 22, 0.5)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(joyOrigin.x, joyOrigin.y, 44, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(249, 115, 22, 0.45)';
+          ctx.beginPath();
+          ctx.arc(kx, ky, 18, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
         if (!started && !over) {
           ctx.fillStyle = 'rgba(7, 9, 20, 0.78)';
           ctx.fillRect(W / 2 - 190, H / 2 + 36, 380, 74);
@@ -1046,24 +1083,39 @@
         else if (c === 'ArrowRight' || c === 'KeyD') keys.right = false;
       }
 
-      function onPointerMove(e) {
+      function toArenaPos(e) {
         const rect = canvas.getBoundingClientRect();
-        if (!rect.width) return;
-        mousePos = {
+        if (!rect.width) return null;
+        return {
           x: ((e.clientX - rect.left) / rect.width) * W,
           y: ((e.clientY - rect.top) / rect.height) * H
         };
-        if (e.pointerType === 'touch') touchDragging = true;
+      }
+
+      function onPointerMove(e) {
+        const p = toArenaPos(e);
+        if (!p) return;
+        mousePos = p;
+        if (joyActive) {
+          joyCur.x = p.x;
+          joyCur.y = p.y;
+        }
       }
 
       function onCanvasDown(e) {
-        onPointerMove(e);
-        if (e.pointerType === 'touch') touchDragging = true;
+        const p = toArenaPos(e);
+        if (!p) return;
+        mousePos = p;
+        if (isMob || e.pointerType === 'touch') {
+          joyActive = true;
+          joyOrigin.x = p.x; joyOrigin.y = p.y;
+          joyCur.x = p.x; joyCur.y = p.y;
+        }
         if (!started && !over) beginRun();
       }
 
       function onPointerUp() {
-        touchDragging = false;
+        joyActive = false;
       }
 
       function onStageClick(e) {

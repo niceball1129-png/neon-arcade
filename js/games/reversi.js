@@ -272,9 +272,12 @@
       const meterEl = stageEl.querySelector('#rev-meter-fill');
       const undoBtn = stageEl.querySelector('#rev-undo');
 
+      const isMob = Boolean(Arcade.isMobileMode && Arcade.isMobileMode());
       hud.setControlsHint(
-        '<span>반짝이는 점(착수 가능 칸)을 클릭해 상대 디스크를 뒤집으세요</span>' +
-        '<span>모서리 4칸은 절대 뒤집히지 않는 핵심 요충지입니다! · <kbd>Z</kbd> 되돌리기</span>'
+        isMob
+          ? '<span>반짝이는 칸을 터치해 상대 디스크를 뒤집으세요!</span><span>모서리 4칸을 먼저 차지하면 유리합니다</span>'
+          : '<span>반짝이는 점(착수 가능 칸)을 클릭해 상대 디스크를 뒤집으세요</span>' +
+            '<span>모서리 4칸은 절대 뒤집히지 않는 핵심 요충지입니다! · <kbd>Z</kbd> 되돌리기</span>'
       );
 
       // Build 64 persistent cells + persistent inner piece spans (ZERO innerHTML reparsing during play!)

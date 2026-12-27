@@ -51,14 +51,17 @@
       const diffLabel = diff === 'easy' ? '쉬움' : diff === 'hard' ? '어려움' : '보통';
       const puLabel = cfg.powerups === 'high' ? '파워업 풍부' : cfg.powerups === 'none' ? '파워업 없음' : '파워업 보통';
 
+      const isMob = Boolean(Arcade.isMobileMode && Arcade.isMobileMode());
       stageEl.innerHTML =
         '<div class="game-toolbar">' +
           '<div class="toolbar-group">' +
             '<span class="toolbar-label">난이도: <b>' + diffLabel + '</b> · 시작: <b>Stage ' + startStageNum + '</b> · ' + puLabel + '</span>' +
           '</div>' +
         '</div>' +
-        '<canvas class="game-canvas" width="720" height="480"></canvas>';
+        '<canvas class="game-canvas" width="720" height="480"></canvas>' +
+        '<div id="brk-touch-pad" class="mobile-touch-pad">◀ 좌우로 드래그하여 패들 이동 · 탭하여 공 발사 ▶</div>';
       const canvas = stageEl.querySelector('canvas');
+      const touchPad = stageEl.querySelector('#brk-touch-pad');
       const ctx = GFX.setupCanvas(canvas, W, H, 'min(100%, 720px)');
 
       // Bake background scanlines once
@@ -75,9 +78,11 @@
       });
 
       hud.setControlsHint(
-        '<span><kbd>마우스</kbd> 또는 <kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> 패들 이동</span>' +
-        '<span><kbd>Space</kbd> / 클릭으로 발사</span>' +
-        '<span>파워업: <b>W</b>확장 · <b>M</b>멀티볼 · <b>F</b>관통 · <b>S</b>감속 · <b>♥</b>생명</span>'
+        isMob
+          ? '<span>하단 <b>터치 패드</b> 또는 화면을 좌우로 드래그해 패들 이동</span><span>탭하면 공이 발사됩니다 · 파워업 <b>W·M·F·S·♥</b> 획득!</span>'
+          : '<span><kbd>마우스</kbd> 또는 <kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> 패들 이동</span>' +
+            '<span><kbd>Space</kbd> / 클릭으로 발사</span>' +
+            '<span>파워업: <b>W</b>확장 · <b>M</b>멀티볼 · <b>F</b>관통 · <b>S</b>감속 · <b>♥</b>생명</span>'
       );
 
       let paddle = { x: W / 2, y: H - 28, w: basePaddleW, baseW: basePaddleW, h: 14 };
@@ -633,8 +638,8 @@
         rafId = requestAnimationFrame(loop);
       }
 
-      function setPaddleFromClientX(clientX) {
-        const rect = canvas.getBoundingClientRect();
+      function setPaddleFromClientX(clientX, refEl) {
+        const rect = (refEl || canvas).getBoundingClientRect();
         if (!rect.width) return;
         const rel = ((clientX - rect.left) / rect.width) * W;
         paddle.x = Math.max(paddle.w * 0.5 + 8, Math.min(W - paddle.w * 0.5 - 8, rel));
@@ -642,12 +647,25 @@
 
       function onPointerMove(e) {
         if (paused || over) return;
-        setPaddleFromClientX(e.clientX);
+        setPaddleFromClientX(e.clientX, canvas);
       }
 
       function onPointerDown(e) {
         if (paused || over) return;
-        setPaddleFromClientX(e.clientX);
+        setPaddleFromClientX(e.clientX, canvas);
+        launchDockedBalls();
+      }
+
+      function onPadMove(e) {
+        if (paused || over) return;
+        e.preventDefault();
+        setPaddleFromClientX(e.clientX, touchPad);
+      }
+
+      function onPadDown(e) {
+        if (paused || over) return;
+        e.preventDefault();
+        setPaddleFromClientX(e.clientX, touchPad);
         launchDockedBalls();
       }
 
@@ -667,6 +685,10 @@
       window.addEventListener('keyup', onKeyUp);
       canvas.addEventListener('pointermove', onPointerMove);
       canvas.addEventListener('pointerdown', onPointerDown);
+      if (touchPad) {
+        touchPad.addEventListener('pointermove', onPadMove);
+        touchPad.addEventListener('pointerdown', onPadDown);
+      }
 
       resetGame();
       rafId = requestAnimationFrame(loop);
@@ -686,6 +708,10 @@
           window.removeEventListener('keyup', onKeyUp);
           canvas.removeEventListener('pointermove', onPointerMove);
           canvas.removeEventListener('pointerdown', onPointerDown);
+          if (touchPad) {
+            touchPad.removeEventListener('pointermove', onPadMove);
+            touchPad.removeEventListener('pointerdown', onPadDown);
+          }
         }
       };
     }
