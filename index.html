@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#070914" />
+  <meta name="description" content="설치 없이 PC와 모바일에서 바로 즐기는 15종 네온 웹 미니게임 아케이드! 스네이크, 테트리스, 2048, 지뢰찾기, 뱀서라이크, 리듬, 오셀로, 2P 핑퐁 등." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="NEON ARCADE — 15-IN-1 웹 미니게임 허브" />
+  <meta property="og:description" content="PC와 모바일 브라우저에서 바로 플레이! 난이도 설정, 효과음, 22종 업적을 지원하는 15종 네온 미니게임 모음." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338bdf8'/%3E%3Cstop offset='100%25' stop-color='%23a855f7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M23 18l24 14-24 14V18z' fill='%23060913'/%3E%3C/svg%3E" />
+  <title>NEON ARCADE — 15-IN-1 웹 미니게임 허브</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btn-back-hub" class="btn btn-ghost hidden" type="button" title="허브로 돌아가기 (Esc)">
+          <span class="btn-icon">←</span>
+          <span>허브로</span>
+        </button>
+        <div id="brand-logo" class="brand" role="button" tabindex="0" title="NEON ARCADE 홈">
+          <span class="brand-badge">▶</span>
+          <div class="brand-text">
+            <span class="brand-title">NEON ARCADE</span>
+            <span class="brand-sub">15-IN-1 BROWSER GAME HUB</span>
+          </div>
+        </div>
+        <div id="active-game-badge" class="active-game-badge hidden">
+          <span id="active-game-dot" class="accent-dot"></span>
+          <span id="active-game-title">GAME</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="stat-pill" title="보유 아케이드 코인">
+          <span class="coin-icon">★</span>
+          <span id="header-coins" class="tabular">0</span>
+        </div>
+        <button id="btn-badges" class="btn btn-ghost" type="button" title="업적 및 기록 보기">
+          <span>🏆</span>
+          <span id="header-badge-count" class="tabular">0/22</span>
+        </button>
+        <button id="btn-sound" class="btn btn-icon-only" type="button" title="사운드 켜기/끄기 (M)" aria-label="사운드 토글">
+          <span id="sound-icon">🔊</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- HUB VIEW -->
+    <main id="hub-view" class="hub-view">
+      <section class="hub-hero">
+        <div class="hero-copy">
+          <div class="hero-kicker">INSTANT PLAY · NO INSTALL · OFFLINE READY</div>
+          <h1>오늘 밤, 어떤 게임으로<br />기록을 깨볼까요?</h1>
+          <p>
+            아케이드·액션·슈팅·퍼즐·리듬·전략 보드·2P 대전·클리커 타이쿤까지 총 15종!<br />
+            모든 게임의 난이도 커스텀 설정과 점수·22종 업적이 브라우저에 자동 저장됩니다.
+          </p>
+        </div>
+        <div class="hero-actions">
+          <div class="hero-metrics">
+            <div class="metric-card">
+              <span class="metric-label">아케이드 등급</span>
+              <strong id="hero-rank" class="metric-value rank-text">ROOKIE</strong>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">총 플레이</span>
+              <strong id="hero-plays" class="metric-value tabular">0회</strong>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">달성 업적</span>
+              <strong id="hero-badges" class="metric-value tabular">0 / 22</strong>
+            </div>
+          </div>
+          <button id="btn-random-game" class="btn btn-primary btn-lg" type="button">
+            <span>🎲</span>
+            <span>랜덤 게임 바로 시작</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="games-section" aria-label="미니게임 목록">
+        <div class="section-header">
+          <h2>ARCADE LINEUP (15)</h2>
+          <span class="section-hint">카드를 클릭하거나 장르 탭으로 골라 난이도를 설정해 시작하세요</span>
+        </div>
+        <div id="category-filters" class="category-bar" role="tablist" aria-label="장르 필터"></div>
+        <div id="game-grid" class="game-grid"></div>
+      </section>
+    </main>
+
+    <!-- PLAY VIEW -->
+    <main id="play-view" class="play-view hidden">
+      <div class="hud-bar">
+        <div class="hud-stats">
+          <div class="hud-chip hud-primary">
+            <span class="hud-label">SCORE</span>
+            <strong id="hud-score" class="hud-val tabular">0</strong>
+          </div>
+          <div class="hud-chip">
+            <span class="hud-label">BEST</span>
+            <strong id="hud-best" class="hud-val tabular">0</strong>
+          </div>
+          <div id="hud-extra-wrap" class="hud-chip hidden">
+            <span id="hud-extra-label" class="hud-label">INFO</span>
+            <strong id="hud-extra-val" class="hud-val tabular">-</strong>
+          </div>
+          <div id="hud-extra2-wrap" class="hud-chip hidden">
+            <span id="hud-extra2-label" class="hud-label">EXTRA</span>
+            <strong id="hud-extra2-val" class="hud-val tabular">-</strong>
+          </div>
+        </div>
+        <div class="hud-actions">
+          <button id="btn-setup" class="btn btn-ghost btn-sm" type="button" title="난이도 및 설정 변경 (O)">
+            <span>⚙️</span>
+            <span>설정</span>
+          </button>
+          <button id="btn-guide" class="btn btn-ghost btn-sm" type="button" title="게임 방법 보기 (H)">
+            <span>❓</span>
+            <span>게임 방법</span>
+          </button>
+          <button id="btn-pause" class="btn btn-ghost btn-sm" type="button" title="일시정지 (P)">
+            <span id="pause-icon">⏸</span>
+            <span id="pause-label">일시정지</span>
+          </button>
+          <button id="btn-restart" class="btn btn-ghost btn-sm" type="button" title="다시 시작 (R)">
+            <span>↻</span>
+            <span>다시 시작</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="stage-shell">
+        <div id="game-stage" class="game-stage"></div>
+
+        <!-- Pause Overlay -->
+        <div id="pause-overlay" class="stage-overlay hidden">
+          <div class="overlay-card">
+            <div class="overlay-tag">PAUSED</div>
+            <h2>잠시 쉬어가는 중</h2>
+            <p class="overlay-sub">준비가 되면 다시 이어서 플레이하세요.</p>
+            <div class="overlay-buttons">
+              <button id="btn-resume-overlay" class="btn btn-primary" type="button">계속하기 (P)</button>
+              <button id="btn-restart-pause" class="btn btn-ghost" type="button">처음부터 (R)</button>
+              <button id="btn-hub-pause" class="btn btn-ghost" type="button">허브로</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Game Over / Clear Overlay -->
+        <div id="gameover-overlay" class="stage-overlay hidden">
+          <div class="overlay-card">
+            <div id="go-tag" class="overlay-tag">GAME OVER</div>
+            <h2 id="go-title">게임 종료</h2>
+            <p id="go-subtitle" class="overlay-sub"></p>
+
+            <div id="go-new-best" class="new-best-pill hidden">✨ NEW HIGH SCORE!</div>
+
+            <div class="go-score-box">
+              <div class="go-score-main">
+                <span>최종 점수</span>
+                <strong id="go-score" class="tabular">0</strong>
+              </div>
+              <div class="go-score-meta">
+                <div><span>최고 기록</span><strong id="go-best" class="tabular">0</strong></div>
+                <div><span>획득 코인</span><strong id="go-coins" class="tabular coin-text">+0 ★</strong></div>
+              </div>
+            </div>
+
+            <div id="go-extra-stats" class="go-extra-stats hidden"></div>
+
+            <div class="overlay-buttons">
+              <button id="btn-play-again" class="btn btn-primary" type="button">한 판 더! (R / Space)</button>
+              <button id="btn-go-setup" class="btn btn-ghost" type="button">⚙️ 난이도 · 설정 바꾸기</button>
+              <button id="btn-go-hub" class="btn btn-ghost" type="button">다른 게임 고르기</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="controls-bar" class="controls-bar"></div>
+      <section id="play-guide-panel" class="play-guide" aria-label="게임 방법 요약"></section>
+    </main>
+  </div>
+
+  <!-- Achievements Modal -->
+  <div id="badges-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="badges-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="badges-modal-title">🏆 아케이드 업적 & 기록</h2>
+          <p class="modal-sub">게임을 플레이하며 코인과 배지를 모아보세요.</p>
+        </div>
+        <button id="btn-close-badges" class="btn btn-icon-only" type="button" aria-label="닫기">✕</button>
+      </div>
+      <div id="badges-summary" class="badges-summary"></div>
+      <div id="badges-list" class="badges-list"></div>
+      <div class="modal-footer">
+        <button id="btn-reset-data" class="btn btn-danger-ghost btn-sm" type="button">기록 초기화</button>
+        <button id="btn-close-badges-bottom" class="btn btn-primary btn-sm" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pre-Launch Game Setup Modal -->
+  <div id="setup-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="setup-modal-title">
+    <div class="modal-card setup-modal-card">
+      <div class="modal-header">
+        <div class="guide-header-left">
+          <div id="setup-modal-emblem" class="card-emblem"></div>
+          <div>
+            <h2 id="setup-modal-title">게임 설정</h2>
+            <p id="setup-modal-sub" class="modal-sub"></p>
+          </div>
+        </div>
+        <button id="btn-close-setup" class="btn btn-icon-only" type="button" aria-label="닫기">✕</button>
+      </div>
+      <div class="setup-body">
+        <div class="setup-meta-strip">
+          <p id="setup-goal-text" class="setup-goal-text"></p>
+          <div class="setup-best-chip">
+            <span>BEST</span>
+            <strong id="setup-best-val" class="tabular">0</strong>
+          </div>
+        </div>
+        <div id="setup-options" class="setup-options"></div>
+      </div>
+      <div class="modal-footer setup-footer">
+        <button id="btn-setup-guide" class="btn btn-ghost btn-sm" type="button">❓ 게임 방법 보기</button>
+        <div class="setup-footer-right">
+          <button id="btn-setup-cancel" class="btn btn-ghost btn-sm" type="button">취소</button>
+          <button id="btn-setup-start" class="btn btn-primary" type="button">▶ 게임 시작 (Enter)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- How To Play Guide Modal -->
+  <div id="guide-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
+    <div class="modal-card guide-modal-card">
+      <div class="modal-header">
+        <div class="guide-header-left">
+          <div id="guide-modal-emblem" class="card-emblem"></div>
+          <div>
+            <h2 id="guide-modal-title">게임 방법</h2>
+            <p id="guide-modal-sub" class="modal-sub"></p>
+          </div>
+        </div>
+        <button id="btn-close-guide" class="btn btn-icon-only" type="button" aria-label="닫기">✕</button>
+      </div>
+      <div id="guide-body" class="guide-body"></div>
+      <div class="modal-footer">
+        <span class="guide-footer-hint">게임 중 언제든 <kbd>H</kbd> 키로 다시 볼 수 있어요</span>
+        <button id="btn-guide-action" class="btn btn-primary btn-sm" type="button">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Core & Games (classic scripts for seamless file:// AND http:// support) -->
+  <script src="js/engine.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/games/snake.js"></script>
+  <script src="js/games/breakout.js"></script>
+  <script src="js/games/game2048.js"></script>
+  <script src="js/games/rhythm.js"></script>
+  <script src="js/games/dodge.js"></script>
+  <script src="js/games/tetris.js"></script>
+  <script src="js/games/minesweeper.js"></script>
+  <script src="js/games/survivor.js"></script>
+  <script src="js/games/flappy.js"></script>
+  <script src="js/games/aimrush.js"></script>
+  <script src="js/games/pong.js"></script>
+  <script src="js/games/invaders.js"></script>
+  <script src="js/games/memory.js"></script>
+  <script src="js/games/reversi.js"></script>
+  <script src="js/games/clicker.js"></script>
+  <script src="js/configs.js"></script>
+  <script src="js/guides.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
