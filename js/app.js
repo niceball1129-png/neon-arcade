@@ -61,7 +61,16 @@
     btnRestart: document.getElementById('btn-restart'),
     gameStage: document.getElementById('game-stage'),
     controlsBar: document.getElementById('controls-bar'),
-    playGuidePanel: document.getElementById('play-guide-panel'),
+
+    quickGuideOverlay: document.getElementById('quick-guide-overlay'),
+    qgEmblem: document.getElementById('qg-emblem'),
+    qgTitle: document.getElementById('qg-title'),
+    qgGoal: document.getElementById('qg-goal'),
+    qgControls: document.getElementById('qg-controls'),
+    qgTip: document.getElementById('qg-tip'),
+    qgSkipCheck: document.getElementById('qg-skip-check'),
+    btnQgDetail: document.getElementById('btn-qg-detail'),
+    btnQgPlay: document.getElementById('btn-qg-play'),
 
     pauseOverlay: document.getElementById('pause-overlay'),
     btnResumeOverlay: document.getElementById('btn-resume-overlay'),
@@ -113,6 +122,7 @@
   let activeController = null;
   let activeConfig = null;
   let isGameOverShown = false;
+  let isQuickGuideOpen = false;
   let guideModalGameId = null;
   let autoPausedByGuide = false;
   let setupModalGameId = null;
@@ -438,24 +448,65 @@
     launchGame(targetId, chosen);
   }
 
-  function renderPlayGuidePanel(gameId) {
+  function showQuickGuide(gameId) {
+    const game = Arcade.Games[gameId];
     const guide = Arcade.Guides && Arcade.Guides[gameId];
-    if (!guide) {
-      el.playGuidePanel.classList.add('hidden');
-      return;
-    }
-    el.playGuidePanel.classList.remove('hidden');
-    const rulesHtml = guide.rules
-      .map(function (r) { return '<li>' + r + '</li>'; })
+    if (!game || !guide) return;
+
+    const m = game.meta;
+    el.qgEmblem.innerHTML = m.iconSvg;
+    el.qgEmblem.style.setProperty('--card-accent', m.accent);
+    el.qgEmblem.style.setProperty('--card-accent-rgb', m.accentRgb);
+    el.qgTitle.textContent = m.title;
+    el.qgGoal.textContent = guide.goal;
+
+    const isMob = currentPlatform === 'mobile';
+    const mobControls = {
+      snake: [{ keys: '방향 패드 / 스와이프', desc: '스네이크 이동 방향 전환' }],
+      breakout: [{ keys: '하단 터치 패드 드래그', desc: '패들 이동 · 탭하여 공 발사' }],
+      game2048: [{ keys: '상하좌우 스와이프', desc: '타일 밀기 · 상단 되돌리기 버튼' }],
+      rhythm: [{ keys: '하단 4색 패드 터치', desc: '판정선에 맞춰 동시 터치 입력' }],
+      dodge: [{ keys: '화면 드래그 · NOVA 버튼', desc: '기체 회피 · 100% 충전 시 충격파 발동' }],
+      tetris: [{ keys: '하단 6버튼 / 탭·스와이프', desc: '이동 · 회전 · 하드 드롭 · 홀드' }],
+      minesweeper: [{ keys: '⛏️ 열기 / 🚩 깃발 토글', desc: '모드 전환 후 칸 터치 · 숫자 터치 자동 열기' }],
+      survivor: [{ keys: '화면 드래그 (가상 조이스틱)', desc: '360° 이동 · 공격은 자동! 레벨업 카드 터치' }],
+      flappy: [{ keys: '화면 / 하단 버튼 탭', desc: '날갯짓 상승으로 게이트 통과' }],
+      aimrush: [{ keys: '타겟 직접 터치', desc: '정중앙 불스아이 조준 · 폭탄(✕) 회피' }],
+      pong: [{ keys: '화면 드래그 (2P 분할)', desc: '패들 상하 이동 · 움직이며 치면 스핀' }],
+      invaders: [{ keys: '하단 슬라이드 패드', desc: '전투기 이동 · 빨간 UFO 격추 시 트리플 샷' }],
+      memory: [{ keys: '네온 패드 터치', desc: '빛난 순서대로(또는 역순) 패드 입력' }],
+      reversi: [{ keys: '반짝이는 칸 터치', desc: '상대 디스크를 감싸 뒤집기' }],
+      clicker: [{ keys: '코어 연타 · 업그레이드 터치', desc: 'FEVER x3 발동 & 황금 SURGE 획득' }]
+    };
+
+    const ctrlList = isMob && mobControls[gameId] ? mobControls[gameId] : guide.controls.slice(0, 2);
+    el.qgControls.innerHTML = ctrlList
+      .map(function (c) {
+        return (
+          '<div class="qg-ctrl-item">' +
+            '<span class="qg-ctrl-key">' + c.keys + '</span>' +
+            '<span class="qg-ctrl-desc">' + c.desc + '</span>' +
+          '</div>'
+        );
+      })
       .join('');
-    el.playGuidePanel.innerHTML =
-      '<div class="play-guide-head">' +
-        '<span class="play-guide-title">📖 게임 방법</span>' +
-        '<button class="btn btn-ghost btn-sm btn-pill" data-open-full-guide="1" type="button">조작법 자세히 보기 (H)</button>' +
-      '</div>' +
-      '<p class="play-guide-goal"><strong>목표:</strong> ' + guide.goal + '</p>' +
-      '<ul class="play-guide-rules">' + rulesHtml + '</ul>' +
-      '<div class="play-guide-tip"><strong>💡 고득점 팁</strong>' + guide.tip + '</div>';
+
+    el.qgTip.innerHTML = '<strong>💡 TIP</strong>' + guide.tip;
+    el.qgSkipCheck.checked = Arcade.Storage.isGuideSkipped(gameId);
+    el.btnQgPlay.textContent = isMob ? '▶ 확인 · 바로 플레이' : '▶ 확인 · 바로 플레이 (Space)';
+    el.quickGuideOverlay.classList.remove('hidden');
+    isQuickGuideOpen = true;
+  }
+
+  function dismissQuickGuide() {
+    if (!isQuickGuideOpen) return;
+    if (activeGameId) {
+      Arcade.Storage.setGuideSkipped(activeGameId, Boolean(el.qgSkipCheck.checked));
+    }
+    el.quickGuideOverlay.classList.add('hidden');
+    isQuickGuideOpen = false;
+    blurActive();
+    Arcade.Audio.playClick();
   }
 
   function openGuideModal(gameId) {
@@ -533,6 +584,11 @@
   function openHub() {
     closeGuideModal(false);
     closeSetupModal(false);
+    closePlatformModal(false);
+    el.quickGuideOverlay.classList.add('hidden');
+    isQuickGuideOpen = false;
+    document.documentElement.classList.remove('in-play');
+    document.body.classList.remove('in-play');
     if (activeController) {
       activeController.destroy();
       activeController = null;
@@ -575,6 +631,9 @@
     isGameOverShown = false;
 
     setThemeAccent(game.meta.accent, game.meta.accentRgb);
+    document.documentElement.classList.add('in-play');
+    document.body.classList.add('in-play');
+    window.scrollTo(0, 0);
     el.hubView.classList.add('hidden');
     el.playView.classList.remove('hidden');
     el.btnBackHub.classList.remove('hidden');
@@ -582,6 +641,8 @@
     el.activeGameBadge.classList.remove('hidden');
     el.activeGameTitle.textContent = game.meta.title;
 
+    el.quickGuideOverlay.classList.add('hidden');
+    isQuickGuideOpen = false;
     el.pauseOverlay.classList.add('hidden');
     el.gameoverOverlay.classList.add('hidden');
     el.hudScore.textContent = '0';
@@ -590,7 +651,6 @@
     el.hudExtra2Wrap.classList.add('hidden');
     el.gameStage.innerHTML = '';
     el.controlsBar.innerHTML = '';
-    renderPlayGuidePanel(gameId);
 
     let lastScore = -1;
     let lastBest = Arcade.Storage.getBest(gameId);
@@ -695,12 +755,19 @@
     };
 
     activeController = game.mount(el.gameStage, hudApi, Object.assign({}, activeConfig));
+
+    // Show quick How-To-Play start panel unless user opted to skip for this game
+    if (!Arcade.Storage.isGuideSkipped(gameId)) {
+      showQuickGuide(gameId);
+    }
   }
 
   function restartCurrentGame() {
     if (!activeController) return;
     blurActive();
     isGameOverShown = false;
+    isQuickGuideOpen = false;
+    el.quickGuideOverlay.classList.add('hidden');
     el.gameoverOverlay.classList.add('hidden');
     el.pauseOverlay.classList.add('hidden');
     Arcade.Audio.playClick();
@@ -802,10 +869,12 @@
   el.btnGuide.addEventListener('click', function () {
     if (activeGameId) openGuideModal(activeGameId);
   });
-  el.playGuidePanel.addEventListener('click', function (e) {
-    if (e.target.closest('[data-open-full-guide]') && activeGameId) {
-      openGuideModal(activeGameId);
-    }
+  el.btnQgPlay.addEventListener('click', dismissQuickGuide);
+  el.btnQgDetail.addEventListener('click', function () {
+    if (activeGameId) openGuideModal(activeGameId);
+  });
+  el.quickGuideOverlay.addEventListener('click', function (e) {
+    if (e.target === el.quickGuideOverlay) dismissQuickGuide();
   });
   el.btnCloseGuide.addEventListener('click', function () { closeGuideModal(true); });
   el.guideModal.addEventListener('click', function (e) {
@@ -934,6 +1003,24 @@
       if (idx !== undefined && idx < GAME_ORDER.length) {
         Arcade.Audio.unlock();
         openSetupModal(GAME_ORDER[idx]);
+      }
+      return;
+    }
+
+    // Quick Start How-To-Play overlay intercepts all game keys until dismissed
+    if (isQuickGuideOpen) {
+      if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape' || e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        dismissQuickGuide();
+      } else if (e.code === 'KeyH') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (activeGameId) openGuideModal(activeGameId);
+      } else {
+        // Prevent arrow/WASD/DFJK from secretly starting the game behind the quick guide
+        e.preventDefault();
+        e.stopImmediatePropagation();
       }
       return;
     }

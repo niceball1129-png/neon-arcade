@@ -1373,6 +1373,267 @@ body.mode-pc .invaders-touch-row {
   color: #f8fafc;
 }
 
+/* Fixed Non-Scrolling Game Viewport during Play View */
+html.in-play,
+body.in-play {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body.in-play .app-shell {
+  height: 100dvh;
+  min-height: 0;
+  padding: 10px 16px 10px;
+  overflow: hidden;
+}
+
+body.in-play .topbar {
+  padding: 7px 12px;
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+
+body.in-play .play-view {
+  flex: 1;
+  min-height: 0;
+  gap: 8px;
+  overflow: hidden;
+}
+
+body.in-play .hud-bar {
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+body.in-play .hud-chip {
+  padding: 5px 11px;
+  min-width: 78px;
+}
+
+body.in-play .hud-val {
+  font-size: 16px;
+}
+
+body.in-play .stage-shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+}
+
+body.in-play .game-stage {
+  flex: 1;
+  min-height: 0;
+  justify-content: center;
+  gap: 8px;
+  overflow: hidden;
+}
+
+body.in-play .game-toolbar {
+  flex-shrink: 0;
+  padding-bottom: 4px;
+}
+
+body.in-play .controls-bar {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  font-size: 11.5px;
+  gap: 10px;
+}
+
+/* Exact aspect-ratio auto-fit so canvases NEVER clip or trigger scroll! */
+body.in-play {
+  --stage-chrome-h: 215px;
+}
+
+body.in-play.mode-mobile {
+  --stage-chrome-h: 295px;
+}
+
+body.in-play .game-canvas {
+  width: min(100%, var(--canvas-max-w, 700px), calc((100dvh - var(--stage-chrome-h)) * var(--canvas-ratio, 1.4))) !important;
+  height: auto !important;
+  max-height: calc(100dvh - var(--stage-chrome-h));
+  flex-shrink: 1;
+}
+
+body.in-play .survivor-stage-wrap {
+  width: 100%;
+  min-height: 0;
+  flex: 0 1 auto;
+}
+
+body.in-play .g2048-wrap {
+  width: min(100%, 420px, calc(100dvh - var(--stage-chrome-h) + 20px));
+}
+
+body.in-play .rev-wrap {
+  width: min(100%, 410px, calc(100dvh - var(--stage-chrome-h) - 20px));
+}
+
+body.in-play .mem-arena {
+  width: min(100%, 380px, calc(100dvh - var(--stage-chrome-h) - 25px));
+  gap: 10px;
+  padding: 2px 0;
+}
+
+body.in-play .mines-board-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  align-items: center;
+}
+
+body.in-play .clk-layout {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
+}
+
+body.in-play .stage-overlay {
+  overflow-y: auto;
+}
+
+/* Quick Start How-To-Play Panel */
+.qg-card {
+  width: min(100%, 430px);
+  text-align: left;
+  padding: 20px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.qg-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.qg-emblem {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+
+.qg-tag {
+  margin-bottom: 3px;
+}
+
+.qg-head-text h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.qg-goal {
+  margin: 0;
+  font-size: 13.5px;
+  color: #f1f5f9;
+  line-height: 1.5;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(7, 10, 22, 0.65);
+  border: 1px solid var(--border);
+}
+
+.qg-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qg-ctrl-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid var(--border);
+}
+
+.qg-ctrl-key {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 11px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.qg-ctrl-desc {
+  color: #cbd5e1;
+  text-align: right;
+}
+
+.qg-tip {
+  font-size: 12px;
+  color: #e2e8f0;
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: rgba(var(--accent-rgb), 0.12);
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
+  line-height: 1.45;
+}
+
+.qg-tip strong {
+  color: var(--accent);
+  margin-right: 5px;
+}
+
+.qg-skip-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.qg-skip-label input {
+  accent-color: var(--accent);
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+}
+
+.qg-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.qg-actions .btn-primary {
+  flex: 1;
+  padding: 10px 14px;
+}
+
+@media (max-width: 640px) {
+  body.in-play .app-shell {
+    padding: 6px 8px 8px;
+  }
+  body.in-play .topbar {
+    margin-bottom: 6px;
+    padding: 6px 8px;
+  }
+  body.in-play .controls-bar {
+    display: none;
+  }
+  body.in-play.mode-mobile {
+    --stage-chrome-h: 268px;
+  }
+  body.in-play .stage-shell {
+    padding: 8px;
+  }
+}
+
 /* Overlays */
 .stage-overlay {
   position: absolute;

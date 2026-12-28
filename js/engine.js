@@ -18,6 +18,8 @@
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(logicalW * dpr);
     canvas.height = Math.round(logicalH * dpr);
+    canvas.style.setProperty('--canvas-ratio', String(logicalW / logicalH));
+    canvas.style.setProperty('--canvas-max-w', cssMaxWidth || (logicalW + 'px'));
     if (cssMaxWidth) {
       canvas.style.width = cssMaxWidth;
       canvas.style.height = 'auto';

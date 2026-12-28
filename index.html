@@ -144,6 +144,30 @@
       <div class="stage-shell">
         <div id="game-stage" class="game-stage"></div>
 
+        <!-- Quick Start How-To-Play Panel -->
+        <div id="quick-guide-overlay" class="stage-overlay hidden">
+          <div class="overlay-card qg-card">
+            <div class="qg-head">
+              <div id="qg-emblem" class="card-emblem qg-emblem"></div>
+              <div class="qg-head-text">
+                <div class="overlay-tag qg-tag">HOW TO PLAY</div>
+                <h2 id="qg-title">게임 방법</h2>
+              </div>
+            </div>
+            <p id="qg-goal" class="qg-goal"></p>
+            <div id="qg-controls" class="qg-controls"></div>
+            <div id="qg-tip" class="qg-tip"></div>
+            <label class="qg-skip-label">
+              <input id="qg-skip-check" type="checkbox" />
+              <span>이 게임은 다음부터 바로 시작</span>
+            </label>
+            <div class="qg-actions">
+              <button id="btn-qg-detail" class="btn btn-ghost btn-sm" type="button">전체 규칙</button>
+              <button id="btn-qg-play" class="btn btn-primary" type="button">▶ 확인 · 플레이 시작</button>
+            </div>
+          </div>
+        </div>
+
         <!-- Pause Overlay -->
         <div id="pause-overlay" class="stage-overlay hidden">
           <div class="overlay-card">
@@ -190,7 +214,6 @@
       </div>
 
       <div id="controls-bar" class="controls-bar"></div>
-      <section id="play-guide-panel" class="play-guide" aria-label="게임 방법 요약"></section>
     </main>
   </div>
 

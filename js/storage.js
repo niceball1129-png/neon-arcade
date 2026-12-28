@@ -47,6 +47,7 @@
       totalCoins: 0,
       muted: false,
       platform: null,
+      skipGuides: [],
       badges: []
     };
   }
@@ -65,6 +66,7 @@
         totalCoins: Number(parsed.totalCoins) || 0,
         muted: Boolean(parsed.muted),
         platform: parsed.platform === 'mobile' || parsed.platform === 'pc' ? parsed.platform : null,
+        skipGuides: Array.isArray(parsed.skipGuides) ? parsed.skipGuides : [],
         badges: Array.isArray(parsed.badges) ? parsed.badges : []
       };
     } catch (e) {
@@ -119,6 +121,15 @@
     },
     setPlatform: function (mode) {
       state.platform = mode === 'mobile' ? 'mobile' : 'pc';
+      save();
+    },
+    isGuideSkipped: function (gameId) {
+      return state.skipGuides.indexOf(gameId) !== -1;
+    },
+    setGuideSkipped: function (gameId, skip) {
+      const idx = state.skipGuides.indexOf(gameId);
+      if (skip && idx === -1) state.skipGuides.push(gameId);
+      else if (!skip && idx !== -1) state.skipGuides.splice(idx, 1);
       save();
     },
     getTotalPlays: function () {
