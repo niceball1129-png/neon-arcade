@@ -81,6 +81,7 @@
       let maxCombo = 0;
       let score = 0;
       let elapsed = 0;
+      let lastHudSec = -1;
 
       let started = false;
       let paused = false;
@@ -89,10 +90,31 @@
       let rafId = 0;
       let lastTs = 0;
 
-      function updateHud() {
-        hud.setScore(score);
-        hud.setExtra('PAIRS', matchedPairs + '/' + pairCount);
-        hud.setExtra2('TIME', Math.floor(elapsed) + 's');
+      function ensureLoop() {
+        if (!rafId && !destroyed) {
+          lastTs = 0;
+          rafId = requestAnimationFrame(loop);
+        }
+      }
+
+      function stopLoop() {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      }
+
+      function updateHud(force) {
+        const sec = Math.floor(elapsed);
+        if (force) {
+          hud.setScore(score);
+          hud.setExtra('PAIRS', matchedPairs + '/' + pairCount);
+          lastHudSec = sec;
+          hud.setExtra2('TIME', sec + 's');
+        } else if (sec !== lastHudSec) {
+          lastHudSec = sec;
+          hud.setExtra2('TIME', sec + 's');
+        }
       }
 
       function syncCardClass(i) {
@@ -149,6 +171,7 @@
         maxCombo = 0;
         score = 0;
         elapsed = 0;
+        lastHudSec = -1;
         started = false;
         paused = false;
         over = false;
@@ -157,7 +180,9 @@
         for (let i = 0; i < deck.length; i++) syncCardClass(i);
         statusEl.textContent = usePreview ? '👀 2초 동안 카드 위치를 기억하세요!' : '카드를 눌러 짝을 맞추세요!';
         statusEl.className = 'mem-status-pill' + (usePreview ? ' is-watch' : '');
-        updateHud();
+        updateHud(true);
+        if (previewTimer > 0) ensureLoop();
+        else stopLoop();
       }
 
       function handleCardPick(idx) {
@@ -168,6 +193,7 @@
         if (!started) {
           started = true;
           hud.notifyStart();
+          ensureLoop();
         }
 
         card.open = true;
@@ -199,14 +225,15 @@
           Arcade.Audio.playEat(combo + 2);
           statusEl.textContent = combo >= 2 ? '🔥 ' + combo + '연속 매치! (+' + pts + ')' : '✨ 매치 성공! (+' + pts + ')';
           statusEl.className = 'mem-status-pill is-clear';
-          updateHud();
+          updateHud(true);
 
           if (matchedPairs >= pairCount) {
             over = true;
+            stopLoop();
             const timeBonus = Math.max(50, Math.round((140 - elapsed * 2.5) * scoreMult));
             const effBonus = Math.max(0, Math.round((pairCount * 2 - flips) * 35 * scoreMult));
             score += timeBonus + effBonus;
-            updateHud();
+            updateHud(true);
             Arcade.Audio.playWin();
             hud.onGameOver({
               score: score,
@@ -231,40 +258,42 @@
       }
 
       function loop(ts) {
-        if (destroyed) return;
+        rafId = 0;
+        if (destroyed || paused || over) return;
         const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
         lastTs = ts;
 
-        if (!paused && !over) {
-          const guideOpen = Boolean(Arcade.isQuickGuideOpen && Arcade.isQuickGuideOpen());
-          if (previewTimer > 0) {
-            if (!guideOpen) {
-              previewTimer -= dt;
-              if (previewTimer <= 0) {
-                previewTimer = 0;
-                for (let i = 0; i < deck.length; i++) syncCardClass(i);
-                statusEl.textContent = '👆 이제 짝을 찾아보세요!';
-                statusEl.className = 'mem-status-pill is-go';
-              }
+        const guideOpen = Boolean(Arcade.isQuickGuideOpen && Arcade.isQuickGuideOpen());
+        if (previewTimer > 0) {
+          if (!guideOpen) {
+            previewTimer -= dt;
+            if (previewTimer <= 0) {
+              previewTimer = 0;
+              for (let i = 0; i < deck.length; i++) syncCardClass(i);
+              statusEl.textContent = '👆 이제 짝을 찾아보세요!';
+              statusEl.className = 'mem-status-pill is-go';
             }
-          } else if (started) {
-            elapsed += dt;
-            updateHud();
           }
+        } else if (started) {
+          elapsed += dt;
+          updateHud(false);
+        }
 
-          if (mismatchTimer > 0) {
-            mismatchTimer -= dt;
-            if (mismatchTimer <= 0) {
-              mismatchTimer = 0;
-              if (firstIdx >= 0) { deck[firstIdx].open = false; syncCardClass(firstIdx); }
-              if (secondIdx >= 0) { deck[secondIdx].open = false; syncCardClass(secondIdx); }
-              firstIdx = -1;
-              secondIdx = -1;
-            }
+        if (mismatchTimer > 0) {
+          mismatchTimer -= dt;
+          if (mismatchTimer <= 0) {
+            mismatchTimer = 0;
+            if (firstIdx >= 0) { deck[firstIdx].open = false; syncCardClass(firstIdx); }
+            if (secondIdx >= 0) { deck[secondIdx].open = false; syncCardClass(secondIdx); }
+            firstIdx = -1;
+            secondIdx = -1;
           }
         }
 
-        rafId = requestAnimationFrame(loop);
+        // Sleep rAF when preview finished and waiting for first card pick!
+        if (previewTimer > 0 || started || mismatchTimer > 0) {
+          rafId = requestAnimationFrame(loop);
+        }
       }
 
       function onGridClick(e) {
@@ -275,7 +304,6 @@
 
       gridEl.addEventListener('click', onGridClick);
       resetGame();
-      rafId = requestAnimationFrame(loop);
 
       return {
         restart: function () { resetGame(); },
@@ -283,11 +311,13 @@
           if (over || !started) return;
           paused = !paused;
           hud.onPauseChange(paused);
+          if (paused) stopLoop();
+          else ensureLoop();
         },
         isPaused: function () { return paused; },
         destroy: function () {
           destroyed = true;
-          cancelAnimationFrame(rafId);
+          stopLoop();
           gridEl.removeEventListener('click', onGridClick);
         }
       };

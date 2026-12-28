@@ -85,9 +85,49 @@
             '<span>파워업: <b>W</b>확장 · <b>M</b>멀티볼 · <b>F</b>관통 · <b>S</b>감속 · <b>♥</b>생명</span>'
       );
 
+      // Offscreen brick layer: 60 static bricks rendered in 1 drawImage blit instead of 240+ arcTo calls/frame!
+      const brickLayer = document.createElement('canvas');
+      brickLayer.width = W;
+      brickLayer.height = H;
+      const brickCtx = brickLayer.getContext('2d');
+      let bricksDirty = true;
+
+      function redrawBrickLayer() {
+        brickCtx.clearRect(0, 0, W, H);
+        brickCtx.font = '800 11px "JetBrains Mono", monospace';
+        brickCtx.textAlign = 'center';
+        for (let i = 0; i < bricks.length; i++) {
+          const br = bricks[i];
+          brickCtx.fillStyle = br.flash > 0 ? '#ffffff' : br.color;
+          GFX.roundRect(brickCtx, br.x, br.y, br.w, br.h, 5);
+          brickCtx.fill();
+
+          brickCtx.fillStyle = 'rgba(255,255,255,0.24)';
+          brickCtx.fillRect(br.x + 3, br.y + 2, br.w - 6, 4);
+
+          if (br.hp > 1) {
+            brickCtx.strokeStyle = 'rgba(255,255,255,0.8)';
+            brickCtx.lineWidth = 1.5;
+            GFX.roundRect(brickCtx, br.x + 1, br.y + 1, br.w - 2, br.h - 2, 4);
+            brickCtx.stroke();
+            brickCtx.fillStyle = '#050814';
+            brickCtx.fillText(String(br.hp), br.x + br.w * 0.5, br.y + 15);
+          }
+        }
+        bricksDirty = false;
+      }
+
+      function makeBall(x, y, vx, vy, speed, docked) {
+        return {
+          x: x, y: y, vx: vx, vy: vy, r: 8, speed: speed, docked: docked,
+          trailX: new Float32Array(8), trailY: new Float32Array(8), trailHead: 0, trailLen: 0
+        };
+      }
+
       let paddle = { x: W / 2, y: H - 28, w: basePaddleW, baseW: basePaddleW, h: 14 };
       let balls = [];
       let bricks = [];
+      let bricksMaxY = 0;
       let drops = [];
       let particles = [];
       let popups = [];
@@ -115,6 +155,7 @@
 
       function buildStage(num) {
         bricks = [];
+        bricksMaxY = 0;
         const pattern = (num - 1) % 4;
         const cols = 10;
         const marginX = 36;
@@ -168,11 +209,14 @@
                 color: ROW_COLORS[(r + num - 1) % ROW_COLORS.length],
                 flash: 0
               });
+              const bot = startY + r * (bh + gap) + bh;
+              if (bot > bricksMaxY) bricksMaxY = bot;
             }
           }
         }
 
         stageBanner = { text: 'STAGE ' + num, ttl: 1.6 };
+        bricksDirty = true;
         dockNewBall();
         updateHud();
       }
@@ -180,16 +224,7 @@
       function dockNewBall() {
         const baseSpeed = Math.min(580, (355 + (stage - 1) * 28) * speedFactor);
         balls = [
-          {
-            x: paddle.x,
-            y: paddle.y - paddle.h / 2 - 9,
-            vx: baseSpeed * 0.45,
-            vy: -baseSpeed * 0.89,
-            r: 8,
-            speed: baseSpeed,
-            docked: true,
-            trail: []
-          }
+          makeBall(paddle.x, paddle.y - paddle.h / 2 - 9, baseSpeed * 0.45, -baseSpeed * 0.89, baseSpeed, true)
         ];
       }
 
@@ -256,16 +291,7 @@
             const curAng = Math.atan2(ref.vy, ref.vx);
             [-0.42, 0.42].forEach(function (offset) {
               const a = curAng + offset;
-              balls.push({
-                x: ref.x,
-                y: ref.y,
-                vx: Math.cos(a) * ref.speed,
-                vy: Math.sin(a) * ref.speed,
-                r: ref.r,
-                speed: ref.speed,
-                docked: false,
-                trail: []
-              });
+              balls.push(makeBall(ref.x, ref.y, Math.cos(a) * ref.speed, Math.sin(a) * ref.speed, ref.speed, false));
             });
           }
         }
@@ -310,7 +336,10 @@
         if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
 
         for (let i = 0; i < bricks.length; i++) {
-          if (bricks[i].flash > 0) bricks[i].flash = Math.max(0, bricks[i].flash - dt * 5);
+          if (bricks[i].flash > 0) {
+            bricks[i].flash = Math.max(0, bricks[i].flash - dt * 5);
+            bricksDirty = true;
+          }
         }
 
         for (let i = drops.length - 1; i >= 0; i--) {
@@ -340,8 +369,11 @@
             continue;
           }
 
-          b.trail.push({ x: b.x, y: b.y });
-          if (b.trail.length > 8) b.trail.shift();
+          // Zero-GC circular ring buffer for ball trail
+          b.trailX[b.trailHead] = b.x;
+          b.trailY[b.trailHead] = b.y;
+          b.trailHead = (b.trailHead + 1) & 7;
+          if (b.trailLen < 8) b.trailLen++;
 
           for (let s = 0; s < subSteps; s++) {
             b.x += b.vx * subDt;
@@ -382,66 +414,70 @@
               spawnParticles(b.x, pTop, '#f8fafc', 5);
             }
 
-            const r2 = b.r * b.r;
-            for (let ki = bricks.length - 1; ki >= 0; ki--) {
-              const br = bricks[ki];
-              const closestX = b.x < br.x ? br.x : b.x > br.x + br.w ? br.x + br.w : b.x;
-              const closestY = b.y < br.y ? br.y : b.y > br.y + br.h ? br.y + br.h : b.y;
-              const dx = b.x - closestX;
-              const dy = b.y - closestY;
+            // Broad-phase reject: skip all 60 bricks when ball is below brick zone!
+            if (b.y - b.r <= bricksMaxY) {
+              const r2 = b.r * b.r;
+              for (let ki = bricks.length - 1; ki >= 0; ki--) {
+                const br = bricks[ki];
+                const closestX = b.x < br.x ? br.x : b.x > br.x + br.w ? br.x + br.w : b.x;
+                const closestY = b.y < br.y ? br.y : b.y > br.y + br.h ? br.y + br.h : b.y;
+                const dx = b.x - closestX;
+                const dy = b.y - closestY;
 
-              if (dx * dx + dy * dy <= r2) {
-                const isFire = effects.fire > 0;
-                if (!isFire) {
-                  const overlapX = b.r - Math.abs(dx);
-                  const overlapY = b.r - Math.abs(dy);
-                  if (overlapX < overlapY) {
-                    b.vx = dx >= 0 ? Math.abs(b.vx) : -Math.abs(b.vx);
+                if (dx * dx + dy * dy <= r2) {
+                  const isFire = effects.fire > 0;
+                  if (!isFire) {
+                    const overlapX = b.r - Math.abs(dx);
+                    const overlapY = b.r - Math.abs(dy);
+                    if (overlapX < overlapY) {
+                      b.vx = dx >= 0 ? Math.abs(b.vx) : -Math.abs(b.vx);
+                    } else {
+                      b.vy = dy >= 0 ? Math.abs(b.vy) : -Math.abs(b.vy);
+                    }
+                    if (Math.abs(b.vy) < b.speed * 0.22) {
+                      b.vy = (b.vy >= 0 ? 1 : -1) * b.speed * 0.28;
+                      const invMag = b.speed / Math.sqrt(b.vx * b.vx + b.vy * b.vy);
+                      b.vx *= invMag;
+                      b.vy *= invMag;
+                    }
+                  }
+
+                  br.hp -= isFire ? 99 : 1;
+                  br.flash = 1;
+                  bricksDirty = true;
+                  combo++;
+
+                  if (br.hp <= 0) {
+                    bricksBroken++;
+                    const pts = Math.round((20 + Math.min(combo, 12) * 5) * stage * scoreMult);
+                    score += pts;
+                    Arcade.Audio.playBrick(0, combo);
+                    spawnParticles(br.x + br.w * 0.5, br.y + br.h * 0.5, br.color, 10);
+                    if (combo >= 4) {
+                      addPopup(br.x + br.w * 0.5, br.y, '+' + pts + ' (' + combo + '연속)', '#fbbf24');
+                    }
+                    if (dropChance > 0 && Math.random() < dropChance) {
+                      const tpl = POWERUPS[Math.floor(Math.random() * POWERUPS.length)];
+                      drops.push({
+                        x: br.x + br.w * 0.5,
+                        y: br.y + br.h * 0.5,
+                        type: tpl.type,
+                        label: tpl.label,
+                        color: tpl.color,
+                        name: tpl.name
+                      });
+                    }
+                    GFX.swapRemove(bricks, ki);
                   } else {
-                    b.vy = dy >= 0 ? Math.abs(b.vy) : -Math.abs(b.vy);
+                    score += 10;
+                    shakeTime = 0.08;
+                    Arcade.Audio.playBrick(br.hp, combo);
+                    spawnParticles(closestX, closestY, '#f8fafc', 4);
                   }
-                  if (Math.abs(b.vy) < b.speed * 0.22) {
-                    b.vy = (b.vy >= 0 ? 1 : -1) * b.speed * 0.28;
-                    const invMag = b.speed / Math.sqrt(b.vx * b.vx + b.vy * b.vy);
-                    b.vx *= invMag;
-                    b.vy *= invMag;
-                  }
+
+                  updateHud();
+                  if (!isFire) break;
                 }
-
-                br.hp -= isFire ? 99 : 1;
-                br.flash = 1;
-                combo++;
-
-                if (br.hp <= 0) {
-                  bricksBroken++;
-                  const pts = Math.round((20 + Math.min(combo, 12) * 5) * stage * scoreMult);
-                  score += pts;
-                  Arcade.Audio.playBrick(0, combo);
-                  spawnParticles(br.x + br.w * 0.5, br.y + br.h * 0.5, br.color, 10);
-                  if (combo >= 4) {
-                    addPopup(br.x + br.w * 0.5, br.y, '+' + pts + ' (' + combo + '연속)', '#fbbf24');
-                  }
-                  if (dropChance > 0 && Math.random() < dropChance) {
-                    const tpl = POWERUPS[Math.floor(Math.random() * POWERUPS.length)];
-                    drops.push({
-                      x: br.x + br.w * 0.5,
-                      y: br.y + br.h * 0.5,
-                      type: tpl.type,
-                      label: tpl.label,
-                      color: tpl.color,
-                      name: tpl.name
-                    });
-                  }
-                  GFX.swapRemove(bricks, ki);
-                } else {
-                  score += 10;
-                  shakeTime = 0.08;
-                  Arcade.Audio.playBrick(br.hp, combo);
-                  spawnParticles(closestX, closestY, '#f8fafc', 4);
-                }
-
-                updateHud();
-                if (!isFire) break;
               }
             }
           }
@@ -486,8 +522,9 @@
       }
 
       function draw(dt) {
-        ctx.save();
-        if (shakeTime > 0) {
+        const hasShake = shakeTime > 0;
+        if (hasShake) {
+          ctx.save();
           const m = (shakeTime / 0.28) * 7;
           ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
         }
@@ -496,49 +533,30 @@
 
         // Active buff pills
         let bx = 14;
-        ctx.font = '700 11px "JetBrains Mono", monospace';
-        ctx.textAlign = 'left';
-        if (effects.wide > 0) {
-          drawBuffPill(bx, 'WIDE ' + Math.ceil(effects.wide) + 's', '#38bdf8'); bx += 90;
-        }
-        if (effects.fire > 0) {
-          drawBuffPill(bx, 'FIRE ' + Math.ceil(effects.fire) + 's', '#fb923c'); bx += 90;
-        }
-        if (effects.slow > 0) {
-          drawBuffPill(bx, 'SLOW ' + Math.ceil(effects.slow) + 's', '#34d399');
+        if (effects.wide > 0 || effects.fire > 0 || effects.slow > 0) {
+          ctx.font = '700 11px "JetBrains Mono", monospace';
+          ctx.textAlign = 'left';
+          if (effects.wide > 0) { drawBuffPill(bx, 'WIDE ' + Math.ceil(effects.wide) + 's', '#38bdf8'); bx += 90; }
+          if (effects.fire > 0) { drawBuffPill(bx, 'FIRE ' + Math.ceil(effects.fire) + 's', '#fb923c'); bx += 90; }
+          if (effects.slow > 0) { drawBuffPill(bx, 'SLOW ' + Math.ceil(effects.slow) + 's', '#34d399'); }
         }
 
-        // Bricks (zero shadowBlur & zero save/restore!)
-        ctx.font = '800 11px "JetBrains Mono", monospace';
-        ctx.textAlign = 'center';
-        for (let i = 0; i < bricks.length; i++) {
-          const br = bricks[i];
-          ctx.fillStyle = br.flash > 0 ? '#ffffff' : br.color;
-          GFX.roundRect(ctx, br.x, br.y, br.w, br.h, 5);
-          ctx.fill();
-
-          ctx.fillStyle = 'rgba(255,255,255,0.24)';
-          ctx.fillRect(br.x + 3, br.y + 2, br.w - 6, 4);
-
-          if (br.hp > 1) {
-            ctx.strokeStyle = 'rgba(255,255,255,0.8)';
-            ctx.lineWidth = 1.5;
-            GFX.roundRect(ctx, br.x + 1, br.y + 1, br.w - 2, br.h - 2, 4);
-            ctx.stroke();
-            ctx.fillStyle = '#050814';
-            ctx.fillText(String(br.hp), br.x + br.w * 0.5, br.y + 15);
-          }
-        }
+        // Bricks (cached offscreen layer -> 1 blit per frame!)
+        if (bricksDirty) redrawBrickLayer();
+        ctx.drawImage(brickLayer, 0, 0);
 
         // Power-up capsules
-        ctx.font = '900 12px "JetBrains Mono", monospace';
-        for (let i = 0; i < drops.length; i++) {
-          const d = drops[i];
-          ctx.fillStyle = d.color;
-          GFX.roundRect(ctx, d.x - 16, d.y - 10, 32, 20, 10);
-          ctx.fill();
-          ctx.fillStyle = '#050814';
-          ctx.fillText(d.label, d.x, d.y + 4);
+        if (drops.length > 0) {
+          ctx.font = '900 12px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          for (let i = 0; i < drops.length; i++) {
+            const d = drops[i];
+            ctx.fillStyle = d.color;
+            GFX.roundRect(ctx, d.x - 16, d.y - 10, 32, 20, 10);
+            ctx.fill();
+            ctx.fillStyle = '#050814';
+            ctx.fillText(d.label, d.x, d.y + 4);
+          }
         }
 
         // Paddle (double-layer neon glow, zero shadowBlur)
@@ -554,69 +572,79 @@
         GFX.roundRect(ctx, px, py, paddle.w, paddle.h, 7);
         ctx.fill();
         ctx.fillStyle = 'rgba(255,255,255,0.55)';
-        GFX.roundRect(ctx, px + 8, py + 2, paddle.w - 16, 4, 2);
-        ctx.fill();
+        ctx.fillRect(px + 8, py + 2, paddle.w - 16, 4);
 
-        // Balls & trails (pre-cached glow sprite)
+        // Balls & ring-buffer trails (zero allocations!)
         const trailCol = effects.fire > 0 ? '#fb923c' : '#ff3b9a';
+        let hasDocked = false;
         for (let i = 0; i < balls.length; i++) {
           const b = balls[i];
-          const tLen = b.trail.length;
-          for (let t = 0; t < tLen; t++) {
-            const pt = b.trail[t];
-            const ratio = (t + 1) / tLen;
-            ctx.globalAlpha = ratio * 0.34;
+          if (b.docked) hasDocked = true;
+          const tLen = b.trailLen;
+          if (tLen > 0) {
             ctx.fillStyle = trailCol;
-            ctx.beginPath();
-            ctx.arc(pt.x, pt.y, b.r * ratio * 0.88, 0, Math.PI * 2);
-            ctx.fill();
+            const startIdx = (b.trailHead - tLen + 8) & 7;
+            for (let t = 0; t < tLen; t++) {
+              const idx = (startIdx + t) & 7;
+              const ratio = (t + 1) / tLen;
+              ctx.globalAlpha = ratio * 0.34;
+              ctx.beginPath();
+              ctx.arc(b.trailX[idx], b.trailY[idx], b.r * ratio * 0.88, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.globalAlpha = 1;
           }
-          ctx.globalAlpha = 1;
           GFX.drawGlowDot(ctx, b.x, b.y, trailCol, b.r, true);
         }
 
         // Particles
-        for (let i = particles.length - 1; i >= 0; i--) {
-          const p = particles[i];
-          p.life -= dt;
-          if (p.life <= 0) { GFX.swapRemove(particles, i); continue; }
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
-          p.vy += 240 * dt;
-          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-          ctx.fillStyle = p.color;
-          ctx.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
+        if (particles.length > 0) {
+          for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.life -= dt;
+            if (p.life <= 0) { GFX.swapRemove(particles, i); continue; }
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += 240 * dt;
+            ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
+          }
+          ctx.globalAlpha = 1;
         }
-        ctx.globalAlpha = 1;
 
         // Popups
-        ctx.font = '800 13px "JetBrains Mono", monospace';
-        ctx.textAlign = 'center';
-        for (let i = popups.length - 1; i >= 0; i--) {
-          const pop = popups[i];
-          pop.life -= dt;
-          if (pop.life <= 0) { GFX.swapRemove(popups, i); continue; }
-          pop.y -= 32 * dt;
-          ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
-          ctx.fillStyle = pop.color;
-          ctx.fillText(pop.text, pop.x, pop.y);
+        if (popups.length > 0) {
+          ctx.font = '800 13px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          for (let i = popups.length - 1; i >= 0; i--) {
+            const pop = popups[i];
+            pop.life -= dt;
+            if (pop.life <= 0) { GFX.swapRemove(popups, i); continue; }
+            pop.y -= 32 * dt;
+            ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
+            ctx.fillStyle = pop.color;
+            ctx.fillText(pop.text, pop.x, pop.y);
+          }
+          ctx.globalAlpha = 1;
         }
-        ctx.globalAlpha = 1;
 
         if (stageBanner.ttl > 0) {
+          ctx.textAlign = 'center';
           ctx.globalAlpha = Math.min(1, stageBanner.ttl);
           ctx.fillStyle = '#f8fafc';
           ctx.font = '900 28px "JetBrains Mono", monospace';
           ctx.fillText(stageBanner.text, W / 2, H / 2 + 24);
           ctx.globalAlpha = 1;
         }
-        if (balls.some(function (b) { return b.docked; }) && !over) {
+        if (hasDocked && !over) {
+          ctx.textAlign = 'center';
           ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
           ctx.font = '700 14px sans-serif';
           ctx.fillText('클릭 또는 SPACE 키로 공을 발사하세요!', W / 2, H - 64);
         }
 
-        ctx.restore();
+        if (hasShake) ctx.restore();
       }
 
       function drawBuffPill(x, text, color) {
@@ -633,8 +661,10 @@
         if (destroyed) return;
         const dt = lastTs ? Math.min(0.04, (ts - lastTs) / 1000) : 0.016;
         lastTs = ts;
-        update(dt);
-        draw(dt);
+        if (!paused) {
+          update(dt);
+          draw(dt);
+        }
         rafId = requestAnimationFrame(loop);
       }
 

@@ -119,6 +119,12 @@ button {
   margin-bottom: 22px;
 }
 
+/* Disable heavy blur compositing over 60fps canvas during active gameplay */
+body.in-play .topbar {
+  backdrop-filter: none;
+  background: rgba(14, 20, 38, 0.96);
+}
+
 .topbar-left,
 .topbar-right {
   display: flex;
@@ -1040,6 +1046,7 @@ body.mode-pc .runner-touch-row {
   box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.55);
   max-width: 100%;
   touch-action: none;
+  contain: layout style paint;
 }
 
 .controls-bar {
@@ -2162,6 +2169,7 @@ body.in-play .stage-overlay {
   padding: 0;
   cursor: pointer;
   user-select: none;
+  contain: layout style;
 }
 
 .cm-inner {
@@ -2170,6 +2178,7 @@ body.in-play .stage-overlay {
   height: 100%;
   display: block;
   transform-style: preserve-3d;
+  will-change: transform;
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -2232,8 +2241,11 @@ body.in-play .stage-overlay {
 }
 
 .whk-timer-bar {
+  width: 100%;
   height: 100%;
   background: linear-gradient(90deg, #fb923c, #fbbf24);
+  transform-origin: left center;
+  will-change: transform;
 }
 
 .whk-grid {
@@ -2255,6 +2267,7 @@ body.in-play .stage-overlay {
   user-select: none;
   padding: 0;
   overflow: hidden;
+  contain: layout style paint;
   transition: transform 0.07s ease, border-color 0.1s ease, background 0.1s ease, box-shadow 0.1s ease;
 }
 

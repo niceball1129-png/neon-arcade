@@ -323,10 +323,11 @@
           if (ufo.x < -50 || ufo.x > W + 50) ufo = null;
         }
 
-        // Alien formation march (accelerates as fewer aliens remain!)
+        // Alien formation march + AABB tracking for fast bullet broad-phase reject
         const ratioLeft = Math.max(0.15, aliens.length / 40);
         const marchSpd = (36 + wave * 9) * enemySpdMult / Math.pow(ratioLeft, 0.45);
         let hitEdge = false;
+        let aMinX = 9999, aMaxX = -9999, aMinY = 9999, aMaxY = -9999;
         for (let i = 0; i < aliens.length; i++) {
           const a = aliens[i];
           if (a.flash > 0) a.flash = Math.max(0, a.flash - dt * 6);
@@ -334,9 +335,15 @@
           if ((alienDir > 0 && a.x + a.w * 0.5 > W - 20) || (alienDir < 0 && a.x - a.w * 0.5 < 20)) {
             hitEdge = true;
           }
+          if (a.x - 18 < aMinX) aMinX = a.x - 18;
+          if (a.x + 18 > aMaxX) aMaxX = a.x + 18;
+          if (a.y - 16 < aMinY) aMinY = a.y - 16;
+          if (a.y + 16 > aMaxY) aMaxY = a.y + 16;
         }
         if (hitEdge) {
           alienDir *= -1;
+          aMinY += 18;
+          aMaxY += 18;
           for (let i = 0; i < aliens.length; i++) {
             aliens[i].y += 18;
             if (aliens[i].y + aliens[i].h * 0.5 >= player.y - 16) {
@@ -381,38 +388,42 @@
             continue;
           }
 
-          // Check Shields
+          // Check Shields (Y-band broad-phase skips 92% of checks!)
           let removed = false;
-          for (let si = shields.length - 1; si >= 0; si--) {
-            const sh = shields[si];
-            if (b.x >= sh.x && b.x <= sh.x + sh.w && b.y >= sh.y && b.y <= sh.y + sh.h) {
-              sh.hp--;
-              if (sh.hp <= 0) GFX.swapRemove(shields, si);
-              GFX.swapRemove(pBullets, i);
-              removed = true;
-              break;
+          if (shields.length > 0 && b.y >= H - 106 && b.y <= H - 70) {
+            for (let si = shields.length - 1; si >= 0; si--) {
+              const sh = shields[si];
+              if (b.x >= sh.x && b.x <= sh.x + sh.w && b.y >= sh.y && b.y <= sh.y + sh.h) {
+                sh.hp--;
+                if (sh.hp <= 0) GFX.swapRemove(shields, si);
+                GFX.swapRemove(pBullets, i);
+                removed = true;
+                break;
+              }
             }
           }
           if (removed) continue;
 
-          // Check Aliens
-          for (let ai = aliens.length - 1; ai >= 0; ai--) {
-            const a = aliens[ai];
-            if (Math.abs(b.x - a.x) < a.w * 0.5 + 4 && Math.abs(b.y - a.y) < a.h * 0.5 + 6) {
-              a.hp--;
-              a.flash = 1;
-              GFX.swapRemove(pBullets, i);
-              if (a.hp <= 0) {
-                kills++;
-                score += Math.round(a.pts * scoreMult);
-                Arcade.Audio.playBrick(0, kills % 10);
-                spawnParticles(a.x, a.y, a.color, 10);
-                GFX.swapRemove(aliens, ai);
-              } else {
-                Arcade.Audio.playBrick(1, 0);
+          // Check Aliens (formation AABB broad-phase reject!)
+          if (b.x >= aMinX && b.x <= aMaxX && b.y >= aMinY && b.y <= aMaxY) {
+            for (let ai = aliens.length - 1; ai >= 0; ai--) {
+              const a = aliens[ai];
+              if (Math.abs(b.x - a.x) < a.w * 0.5 + 4 && Math.abs(b.y - a.y) < a.h * 0.5 + 6) {
+                a.hp--;
+                a.flash = 1;
+                GFX.swapRemove(pBullets, i);
+                if (a.hp <= 0) {
+                  kills++;
+                  score += Math.round(a.pts * scoreMult);
+                  Arcade.Audio.playBrick(0, kills % 10);
+                  spawnParticles(a.x, a.y, a.color, 10);
+                  GFX.swapRemove(aliens, ai);
+                } else {
+                  Arcade.Audio.playBrick(1, 0);
+                }
+                updateHud();
+                break;
               }
-              updateHud();
-              break;
             }
           }
         }
@@ -424,15 +435,17 @@
           if (b.y > H + 12) { GFX.swapRemove(eBullets, i); continue; }
 
           let hitShield = false;
-          for (let si = shields.length - 1; si >= 0; si--) {
-            const sh = shields[si];
-            if (b.x >= sh.x - 2 && b.x <= sh.x + sh.w + 2 && b.y >= sh.y && b.y <= sh.y + sh.h) {
-              sh.hp--;
-              spawnParticles(b.x, b.y, '#22c55e', 4);
-              if (sh.hp <= 0) GFX.swapRemove(shields, si);
-              GFX.swapRemove(eBullets, i);
-              hitShield = true;
-              break;
+          if (shields.length > 0 && b.y >= H - 106 && b.y <= H - 70) {
+            for (let si = shields.length - 1; si >= 0; si--) {
+              const sh = shields[si];
+              if (b.x >= sh.x - 2 && b.x <= sh.x + sh.w + 2 && b.y >= sh.y && b.y <= sh.y + sh.h) {
+                sh.hp--;
+                spawnParticles(b.x, b.y, '#22c55e', 4);
+                if (sh.hp <= 0) GFX.swapRemove(shields, si);
+                GFX.swapRemove(eBullets, i);
+                hitShield = true;
+                break;
+              }
             }
           }
           if (hitShield) continue;
@@ -454,8 +467,9 @@
       }
 
       function draw(dt) {
-        ctx.save();
-        if (shakeTime > 0) {
+        const hasShake = shakeTime > 0;
+        if (hasShake) {
+          ctx.save();
           const m = (shakeTime / 0.3) * 6;
           ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
         }
@@ -463,14 +477,13 @@
         ctx.fillStyle = '#050814';
         ctx.fillRect(0, 0, W, H);
 
-        // Starfield
-        ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
-        ctx.beginPath();
+        // Fast pixel-rect starfield (zero arc tessellation!)
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.38)';
         for (let i = 0; i < stars.length; i++) {
-          ctx.moveTo(stars[i].x + stars[i].r, stars[i].y);
-          ctx.arc(stars[i].x, stars[i].y, stars[i].r, 0, Math.PI * 2);
+          const s = stars[i];
+          const sz = s.r * 1.7;
+          ctx.fillRect(s.x, s.y, sz, sz);
         }
-        ctx.fill();
 
         // Triple shot status
         if (player.tripleTimer > 0) {
@@ -591,7 +604,7 @@
           ctx.fillText('빨간 UFO를 맞추면 트리플 레이저 파워업!', W / 2, H / 2 + 80);
         }
 
-        ctx.restore();
+        if (hasShake) ctx.restore();
       }
 
       function loop(ts) {

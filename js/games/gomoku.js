@@ -3,12 +3,17 @@
   window.Arcade.Games = window.Arcade.Games || {};
 
   const LOGICAL = 500;
-  const DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]];
+  const DR = [1, 0, 1, 1];
+  const DC = [0, 1, 1, -1];
+  // Reusable zero-GC AI scratch buffers (max 15x15 = 225)
+  const candMask = new Uint8Array(225);
+  const candR = new Int8Array(225);
+  const candC = new Int8Array(225);
 
   function checkFive(board, N, r, c, player) {
     for (let d = 0; d < 4; d++) {
-      const dr = DIRS[d][0];
-      const dc = DIRS[d][1];
+      const dr = DR[d];
+      const dc = DC[d];
       let sr = r, sc = c;
       while (sr - dr >= 0 && sr - dr < N && sc - dc >= 0 && sc - dc < N && board[(sr - dr) * N + (sc - dc)] === player) {
         sr -= dr; sc -= dc;
@@ -32,8 +37,8 @@
     let fours = 0;
 
     for (let d = 0; d < 4; d++) {
-      const dr = DIRS[d][0];
-      const dc = DIRS[d][1];
+      const dr = DR[d];
+      const dc = DC[d];
       let cnt = 1;
       let openEnds = 0;
 
@@ -72,35 +77,46 @@
   function pickAiSpot(board, N, aiPlayer, diff) {
     const opp = 3 - aiPlayer;
     const center = Math.floor(N / 2);
+    const totalCells = N * N;
     let anyStone = false;
+    let candCount = 0;
+    candMask.fill(0, 0, totalCells);
 
-    // Collect empty candidate cells within 2 steps of existing stones
-    const candidates = [];
+    // Mark only empty cells within Chebyshev distance 2 of placed stones (zero heap allocations!)
     for (let r = 0; r < N; r++) {
+      const rowOff = r * N;
       for (let c = 0; c < N; c++) {
-        if (board[r * N + c] !== 0) { anyStone = true; continue; }
-        let near = false;
-        for (let dr = -2; dr <= 2 && !near; dr++) {
-          const nr = r + dr;
-          if (nr < 0 || nr >= N) continue;
-          for (let dc = -2; dc <= 2; dc++) {
-            const nc = c + dc;
-            if (nc >= 0 && nc < N && board[nr * N + nc] !== 0) { near = true; break; }
+        if (board[rowOff + c] === 0) continue;
+        anyStone = true;
+        const rMin = r > 2 ? r - 2 : 0;
+        const rMax = r + 2 < N ? r + 2 : N - 1;
+        const cMin = c > 2 ? c - 2 : 0;
+        const cMax = c + 2 < N ? c + 2 : N - 1;
+        for (let nr = rMin; nr <= rMax; nr++) {
+          const nRowOff = nr * N;
+          for (let nc = cMin; nc <= cMax; nc++) {
+            const idx = nRowOff + nc;
+            if (board[idx] === 0 && candMask[idx] === 0) {
+              candMask[idx] = 1;
+              candR[candCount] = nr;
+              candC[candCount] = nc;
+              candCount++;
+            }
           }
         }
-        if (near) candidates.push([r, c]);
       }
     }
 
     if (!anyStone) return [center, center];
-    if (candidates.length === 0) return null;
+    if (candCount === 0) return null;
 
-    let bestSpot = candidates[0];
+    let bestR = candR[0];
+    let bestC = candC[0];
     let bestScore = -1;
 
-    for (let i = 0; i < candidates.length; i++) {
-      const r = candidates[i][0];
-      const c = candidates[i][1];
+    for (let i = 0; i < candCount; i++) {
+      const r = candR[i];
+      const c = candC[i];
       const atk = scoreSpot(board, N, r, c, aiPlayer);
       const def = scoreSpot(board, N, r, c, opp);
       const centerBonus = Math.max(0, 12 - (Math.abs(r - center) + Math.abs(c - center)));
@@ -111,17 +127,17 @@
       } else if (diff === 'normal') {
         s = atk + def * 0.92 + centerBonus + Math.random() * 40;
       } else {
-        // Hard: immediate win > block 4 > strong attack/fork > block open-3
         const defWeight = def >= 1000000 ? 0.98 : def >= 120000 ? 0.95 : 0.92;
         s = atk * 1.05 + def * defWeight + centerBonus * 2 + Math.random() * 6;
       }
 
       if (s > bestScore) {
         bestScore = s;
-        bestSpot = [r, c];
+        bestR = r;
+        bestC = c;
       }
     }
-    return bestSpot;
+    return [bestR, bestC];
   }
 
   window.Arcade.Games.gomoku = {
@@ -180,6 +196,21 @@
       const PAD = 24;
       const STEP = (LOGICAL - PAD * 2) / (N - 1);
       const STONE_R = Math.min(14, STEP * 0.43);
+
+      // Pre-bake cyan & pink stone sprites (glow + specular highlight in 1 blit!)
+      const STONE_HALF = Math.ceil(STONE_R * 2.4 + 4);
+      const STONE_SZ = STONE_HALF * 2;
+      function bakeStoneSprite(color, hiColor) {
+        return GFX.createSprite(STONE_SZ, STONE_SZ, function (c) {
+          GFX.drawGlowDot(c, STONE_HALF, STONE_HALF, color, STONE_R, false);
+          c.fillStyle = hiColor;
+          c.beginPath();
+          c.arc(STONE_HALF - STONE_R * 0.28, STONE_HALF - STONE_R * 0.28, STONE_R * 0.25, 0, Math.PI * 2);
+          c.fill();
+        });
+      }
+      const cyanStone = bakeStoneSprite('#38bdf8', '#e0f2fe');
+      const pinkStone = bakeStoneSprite('#f472b6', '#fce7f3');
 
       // Bake Go grid lines & star points once!
       const bgLayer = GFX.createLayer(LOGICAL, LOGICAL, function (c) {
@@ -262,18 +293,14 @@
           }
         }
 
-        // Placed stones (zero shadowBlur!)
+        // Placed stones (1 pre-baked drawImage blit per stone!)
         for (let r = 0; r < N; r++) {
+          const rowOff = r * N;
+          const y = PAD + r * STEP - STONE_HALF;
           for (let c = 0; c < N; c++) {
-            const v = board[r * N + c];
+            const v = board[rowOff + c];
             if (!v) continue;
-            const x = PAD + c * STEP;
-            const y = PAD + r * STEP;
-            GFX.drawGlowDot(ctx, x, y, v === 1 ? '#38bdf8' : '#f472b6', STONE_R, false);
-            ctx.fillStyle = v === 1 ? '#e0f2fe' : '#fce7f3';
-            ctx.beginPath();
-            ctx.arc(x - STONE_R * 0.28, y - STONE_R * 0.28, STONE_R * 0.25, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.drawImage(v === 1 ? cyanStone : pinkStone, PAD + c * STEP - STONE_HALF, y);
           }
         }
 

@@ -13,6 +13,12 @@
     return [Math.cos(a) * 8.5, Math.sin(a) * 8.5];
   });
 
+  // Pre-computed 32-step neon green -> cyan gradient palette (zero per-frame rgb() string allocs!)
+  const BODY_COLORS = Array.from({ length: 32 }, function (_, i) {
+    const t = i / 31;
+    return 'rgb(16,' + Math.round(230 - t * 95) + ',' + Math.round(165 + t * 65) + ')';
+  });
+
   window.Arcade.Games.snake = {
     meta: {
       id: 'snake',
@@ -327,8 +333,9 @@
 
       function draw(dt) {
         pulseTime += dt;
-        ctx.save();
-        if (shakeTime > 0) {
+        const hasShake = shakeTime > 0;
+        if (hasShake) {
+          ctx.save();
           shakeTime = Math.max(0, shakeTime - dt);
           const mag = (shakeTime / 0.28) * 6;
           ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
@@ -405,10 +412,7 @@
             GFX.drawGlowDot(ctx, ix * CELL + CELL * 0.5, iy * CELL + CELL * 0.5, '#10f5a0', 11, false);
             ctx.fillStyle = '#34f5b2';
           } else {
-            const t = i / lenM1;
-            const g = Math.round(230 - t * 95);
-            const b = Math.round(165 + t * 65);
-            ctx.fillStyle = 'rgb(16,' + g + ',' + b + ')';
+            ctx.fillStyle = BODY_COLORS[Math.min(31, Math.round((i / lenM1) * 31))];
           }
           GFX.roundRect(ctx, px, py, sz, sz, i === 0 ? 7 : 6);
           ctx.fill();
@@ -471,7 +475,7 @@
           ctx.fillText(wallMode === 'classic' ? '클래식 벽 모드 · 점수 1.2배' : '포털 벽 모드 · 반대편으로 통과', LOGICAL / 2, LOGICAL / 2 + 22);
         }
 
-        ctx.restore();
+        if (hasShake) ctx.restore();
       }
 
       function loop(ts) {
@@ -479,28 +483,29 @@
         const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
         lastTs = ts;
 
-        if (started && !paused && !over) {
-          if (comboTimer > 0) {
-            comboTimer -= dt;
-            if (comboTimer <= 0) {
-              comboTimer = 0;
-              combo = 1;
-              updateHud();
+        if (!paused) {
+          if (started && !over) {
+            if (comboTimer > 0) {
+              comboTimer -= dt;
+              if (comboTimer <= 0) {
+                comboTimer = 0;
+                combo = 1;
+                updateHud();
+              }
+            }
+            if (bonus) {
+              bonus.ttl -= dt;
+              if (bonus.ttl <= 0) bonus = null;
+            }
+            stepAcc += dt * 1000;
+            const stepMs = getStepMs();
+            while (stepAcc >= stepMs && !over) {
+              stepAcc -= stepMs;
+              step();
             }
           }
-          if (bonus) {
-            bonus.ttl -= dt;
-            if (bonus.ttl <= 0) bonus = null;
-          }
-          stepAcc += dt * 1000;
-          const stepMs = getStepMs();
-          while (stepAcc >= stepMs && !over) {
-            stepAcc -= stepMs;
-            step();
-          }
+          draw(dt);
         }
-
-        draw(dt);
         rafId = requestAnimationFrame(loop);
       }
 

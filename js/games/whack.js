@@ -49,7 +49,7 @@
           '</div>' +
         '</div>' +
         '<div class="whk-wrap">' +
-          '<div class="whk-timer-track"><div id="whk-timer-bar" class="whk-timer-bar" style="width:100%"></div></div>' +
+          '<div class="whk-timer-track"><div id="whk-timer-bar" class="whk-timer-bar" style="transform:scaleX(1)"></div></div>' +
           '<div id="whk-grid" class="whk-grid"></div>' +
           '<button id="whk-start-btn" class="btn btn-primary" type="button">▶ 두더지 잡기 시작!</button>' +
         '</div>';
@@ -101,7 +101,10 @@
       let hits = 0;
       let golds = 0;
       let spawnTimer = 0.25;
-      let lastBarW = '100%';
+      let lastBarScale = 1000;
+      let lastHudTenth = -1;
+      let lastHudScore = -1;
+      let lastHudStreak = -1;
 
       let started = false;
       let paused = false;
@@ -110,10 +113,34 @@
       let rafId = 0;
       let lastTs = 0;
 
-      function updateHud() {
-        hud.setScore(score);
-        hud.setExtra('TIME', Math.max(0, timeLeft).toFixed(1) + 's');
-        hud.setExtra2('COMBO', streak + (streak >= 5 ? ' 🔥' : ''));
+      function ensureLoop() {
+        if (!rafId && !destroyed) {
+          lastTs = 0;
+          rafId = requestAnimationFrame(loop);
+        }
+      }
+
+      function stopLoop() {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      }
+
+      function updateHud(force) {
+        if (force || score !== lastHudScore) {
+          lastHudScore = score;
+          hud.setScore(score);
+        }
+        const tenth = Math.ceil(Math.max(0, timeLeft) * 10);
+        if (force || tenth !== lastHudTenth) {
+          lastHudTenth = tenth;
+          hud.setExtra('TIME', (tenth / 10).toFixed(1) + 's');
+        }
+        if (force || streak !== lastHudStreak) {
+          lastHudStreak = streak;
+          hud.setExtra2('COMBO', streak + (streak >= 5 ? ' 🔥' : ''));
+        }
       }
 
       function syncPodDom(i) {
@@ -224,9 +251,11 @@
         Arcade.Audio.playStart();
         hud.notifyStart();
         spawnOne();
+        ensureLoop();
       }
 
       function resetGame() {
+        stopLoop();
         for (let i = 0; i < 9; i++) {
           pods[i].kind = '';
           pods[i].ttl = 0;
@@ -241,8 +270,11 @@
         hits = 0;
         golds = 0;
         spawnTimer = 0.2;
-        lastBarW = '100%';
-        timerBar.style.width = '100%';
+        lastBarScale = 1000;
+        lastHudTenth = -1;
+        lastHudScore = -1;
+        lastHudStreak = -1;
+        timerBar.style.transform = 'scaleX(1)';
         startBtn.classList.remove('hidden');
         feedbackEl.textContent = '포드 터치 또는 시작 버튼으로 시작!';
         feedbackEl.className = 'mem-status-pill';
@@ -250,34 +282,36 @@
         paused = false;
         over = false;
         hud.onPauseChange(false);
-        updateHud();
+        updateHud(true);
       }
 
       function loop(ts) {
-        if (destroyed) return;
+        rafId = 0;
+        if (destroyed || paused) return;
         const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
         lastTs = ts;
 
-        if (!paused) {
-          for (let i = 0; i < 9; i++) {
-            if (pods[i].popTtl > 0) {
-              pods[i].popTtl -= dt;
-              if (pods[i].popTtl <= 0) {
-                pods[i].popTtl = 0;
-                podPopEls[i].style.opacity = '0';
-              }
+        let activePops = 0;
+        for (let i = 0; i < 9; i++) {
+          if (pods[i].popTtl > 0) {
+            pods[i].popTtl -= dt;
+            if (pods[i].popTtl <= 0) {
+              pods[i].popTtl = 0;
+              podPopEls[i].style.opacity = '0';
+            } else {
+              activePops++;
             }
           }
         }
 
-        if (started && !paused && !over) {
+        if (started && !over) {
           timeLeft -= dt;
           if (timeLeft <= 0) {
             timeLeft = 0;
             over = true;
-            timerBar.style.width = '0%';
+            timerBar.style.transform = 'scaleX(0)';
             for (let i = 0; i < 9; i++) { pods[i].kind = ''; syncPodDom(i); }
-            updateHud();
+            updateHud(true);
             Arcade.Audio.playWin();
             hud.onGameOver({
               score: score,
@@ -292,10 +326,10 @@
               ]
             });
           } else {
-            const wStr = Math.min(100, (timeLeft / totalSec) * 100).toFixed(1) + '%';
-            if (wStr !== lastBarW) {
-              lastBarW = wStr;
-              timerBar.style.width = wStr;
+            const scaleInt = Math.min(1000, Math.max(0, Math.round((timeLeft / totalSec) * 1000)));
+            if (scaleInt !== lastBarScale) {
+              lastBarScale = scaleInt;
+              timerBar.style.transform = 'scaleX(' + (scaleInt / 1000) + ')';
             }
 
             for (let i = 0; i < 9; i++) {
@@ -316,11 +350,13 @@
               spawnOne();
               spawnTimer = Math.max(0.2, spawnGapBase * Math.max(0.65, 1 - (totalSec - timeLeft) * 0.008));
             }
-            updateHud();
+            updateHud(false);
           }
         }
 
-        rafId = requestAnimationFrame(loop);
+        if ((started && !over) || activePops > 0) {
+          rafId = requestAnimationFrame(loop);
+        }
       }
 
       function onGridDown(e) {
@@ -355,7 +391,6 @@
       window.addEventListener('keydown', onKeyDown);
 
       resetGame();
-      rafId = requestAnimationFrame(loop);
 
       return {
         restart: function () { resetGame(); },
@@ -363,11 +398,13 @@
           if (over || !started) return;
           paused = !paused;
           hud.onPauseChange(paused);
+          if (paused) stopLoop();
+          else ensureLoop();
         },
         isPaused: function () { return paused; },
         destroy: function () {
           destroyed = true;
-          cancelAnimationFrame(rafId);
+          stopLoop();
           startBtn.removeEventListener('click', beginRun);
           gridEl.removeEventListener('pointerdown', onGridDown);
           window.removeEventListener('keydown', onKeyDown);

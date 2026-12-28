@@ -97,6 +97,7 @@
       let paused = false;
       let over = false;
       let destroyed = false;
+      let dirty = true;
       let rafId = 0;
       let lastTs = 0;
 
@@ -162,6 +163,7 @@
         started = false;
         paused = false;
         over = false;
+        dirty = true;
         hud.onPauseChange(false);
         spawnMovingSlab();
         updateHud();
@@ -169,6 +171,7 @@
 
       function dropSlab() {
         if (over || paused) return;
+        dirty = true;
         if (!started) {
           started = true;
           Arcade.Audio.playStart();
@@ -259,8 +262,19 @@
       }
 
       function update(dt) {
-        if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
-        camY += (targetCamY - camY) * Math.min(1, dt * 8);
+        let active = false;
+        if (shakeTime > 0) {
+          shakeTime = Math.max(0, shakeTime - dt);
+          active = true;
+        }
+        const camDiff = targetCamY - camY;
+        if (Math.abs(camDiff) > 0.15) {
+          camY += camDiff * Math.min(1, dt * 8);
+          active = true;
+        } else if (camDiff !== 0) {
+          camY = targetCamY;
+          active = true;
+        }
 
         if (started && !paused && !over && moving) {
           moving.x += moving.vx * dt;
@@ -271,28 +285,34 @@
             moving.x = W - 10 - moving.w;
             moving.vx = -Math.abs(moving.vx);
           }
+          active = true;
         }
 
         if (!paused) {
           for (let i = debris.length - 1; i >= 0; i--) {
             const d = debris[i];
             d.life -= dt;
-            if (d.life <= 0) { GFX.swapRemove(debris, i); continue; }
+            if (d.life <= 0) { GFX.swapRemove(debris, i); active = true; continue; }
             d.x += d.vx * dt;
             d.y += d.vy * dt;
             d.vy += 680 * dt;
             d.rot += d.vrot * dt;
+            active = true;
           }
           for (let i = flashes.length - 1; i >= 0; i--) {
             flashes[i].life -= dt;
             if (flashes[i].life <= 0) GFX.swapRemove(flashes, i);
+            active = true;
           }
+          if (particles.length > 0 || popups.length > 0) active = true;
         }
+        if (active) dirty = true;
       }
 
       function draw(dt) {
-        ctx.save();
-        if (shakeTime > 0) {
+        const hasShake = shakeTime > 0;
+        if (hasShake) {
+          ctx.save();
           const m = (shakeTime / 0.3) * 6;
           ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
         }
@@ -305,8 +325,11 @@
         ctx.textAlign = 'center';
         ctx.fillText(String(floors), W / 2, 118);
 
-        ctx.save();
-        ctx.translate(0, camY);
+        const hasCam = camY > 0.05;
+        if (hasCam) {
+          ctx.save();
+          ctx.translate(0, camY);
+        }
 
         // Base pedestal
         const first = tower[0];
@@ -318,7 +341,7 @@
           ctx.strokeRect(first.x, first.y + SLAB_H, first.w, 260);
         }
 
-        // Stacked tower slabs (zero shadowBlur!)
+        // Stacked tower slabs (crisp fast beveled rects, zero arcTo/shadowBlur!)
         for (let i = 0; i < tower.length; i++) {
           const s = tower[i];
           if (s.y + camY > H + 40) continue;
@@ -331,15 +354,17 @@
         }
 
         // Perfect flash rings
-        for (let i = 0; i < flashes.length; i++) {
-          const f = flashes[i];
-          const p = 1 - f.life / f.maxLife;
-          ctx.globalAlpha = 1 - p;
+        if (flashes.length > 0) {
           ctx.strokeStyle = '#fbbf24';
           ctx.lineWidth = 3;
-          ctx.strokeRect(f.x - p * 14, f.y - p * 5, f.w + p * 28, SLAB_H + p * 10);
+          for (let i = 0; i < flashes.length; i++) {
+            const f = flashes[i];
+            const p = 1 - f.life / f.maxLife;
+            ctx.globalAlpha = 1 - p;
+            ctx.strokeRect(f.x - p * 14, f.y - p * 5, f.w + p * 28, SLAB_H + p * 10);
+          }
+          ctx.globalAlpha = 1;
         }
-        ctx.globalAlpha = 1;
 
         // Falling sliced debris
         for (let i = 0; i < debris.length; i++) {
@@ -354,34 +379,38 @@
         }
 
         // Particles
-        for (let i = particles.length - 1; i >= 0; i--) {
-          const p = particles[i];
-          p.life -= dt;
-          if (p.life <= 0) { GFX.swapRemove(particles, i); continue; }
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
-          p.vy += 320 * dt;
-          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-          ctx.fillStyle = p.color;
-          ctx.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
+        if (particles.length > 0) {
+          for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.life -= dt;
+            if (p.life <= 0) { GFX.swapRemove(particles, i); continue; }
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += 320 * dt;
+            ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
+          }
+          ctx.globalAlpha = 1;
         }
-        ctx.globalAlpha = 1;
 
         // Popups
-        ctx.font = '800 14px "JetBrains Mono", monospace';
-        ctx.textAlign = 'center';
-        for (let i = popups.length - 1; i >= 0; i--) {
-          const pop = popups[i];
-          pop.life -= dt;
-          if (pop.life <= 0) { GFX.swapRemove(popups, i); continue; }
-          pop.y -= 34 * dt;
-          ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
-          ctx.fillStyle = pop.color;
-          ctx.fillText(pop.text, pop.x, pop.y);
+        if (popups.length > 0) {
+          ctx.font = '800 14px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          for (let i = popups.length - 1; i >= 0; i--) {
+            const pop = popups[i];
+            pop.life -= dt;
+            if (pop.life <= 0) { GFX.swapRemove(popups, i); continue; }
+            pop.y -= 34 * dt;
+            ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
+            ctx.fillStyle = pop.color;
+            ctx.fillText(pop.text, pop.x, pop.y);
+          }
+          ctx.globalAlpha = 1;
         }
-        ctx.globalAlpha = 1;
 
-        ctx.restore();
+        if (hasCam) ctx.restore();
 
         if (!started && !over) {
           ctx.fillStyle = 'rgba(7, 9, 23, 0.76)';
@@ -397,17 +426,18 @@
           ctx.fillText('정확히 맞추면 PERFECT 콤보 보너스!', W / 2, H / 2 + 20);
         }
 
-        ctx.restore();
+        if (hasShake) ctx.restore();
+        dirty = false;
       }
 
       function drawSlab(x, y, w, color) {
+        const h = SLAB_H - 1;
         ctx.fillStyle = color;
-        GFX.roundRect(ctx, x, y, w, SLAB_H - 1, 5);
-        ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.32)';
-        ctx.fillRect(x + 3, y + 2, Math.max(0, w - 6), 4);
-        ctx.fillStyle = 'rgba(0,0,0,0.28)';
-        ctx.fillRect(x + 3, y + SLAB_H - 5, Math.max(0, w - 6), 3);
+        ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = 'rgba(255,255,255,0.34)';
+        ctx.fillRect(x + 2, y + 1, Math.max(0, w - 4), 4);
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.fillRect(x + 2, y + h - 4, Math.max(0, w - 4), 3);
       }
 
       function loop(ts) {
@@ -416,7 +446,7 @@
         lastTs = ts;
         if (!paused) {
           update(dt);
-          draw(dt);
+          if (dirty) draw(dt);
         }
         rafId = requestAnimationFrame(loop);
       }

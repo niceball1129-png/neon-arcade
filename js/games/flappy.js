@@ -55,13 +55,24 @@
       const tapBar = stageEl.querySelector('#flappy-tap-bar');
       const ctx = GFX.setupCanvas(canvas, W, H, 'min(100%, 560px)');
 
-      // Bake sky gradient once (eliminates per-frame createLinearGradient!)
+      // Bake sky gradient + ground base once
+      const SKY_WRAP = 16 * 48;
       const skyLayer = GFX.createLayer(W, H, function (c) {
         const grad = c.createLinearGradient(0, 0, 0, H - GROUND_H);
         grad.addColorStop(0, '#070918');
         grad.addColorStop(1, '#150d2b');
         c.fillStyle = grad;
         c.fillRect(0, 0, W, H);
+      });
+
+      // Pre-bake parallax building skyline onto 1 tileable sprite (2 blits instead of 16 fillRects!)
+      const skylineLayer = GFX.createSprite(SKY_WRAP, 180, function (c) {
+        c.fillStyle = 'rgba(236, 72, 153, 0.08)';
+        for (let i = 0; i < 16; i++) {
+          const bw = 32 + (i * 13) % 24;
+          const bh = 65 + ((i * 37) % 110);
+          c.fillRect(i * 48, 180 - bh, bw, bh);
+        }
       });
 
       hud.setControlsHint(
@@ -74,10 +85,13 @@
       let bird = null;
       let pipes = [];
       let stars = [];
-      let buildings = [];
       let particles = [];
       let popups = [];
-      let trail = [];
+      const TRAIL_CAP = 14;
+      const trailX = new Float32Array(TRAIL_CAP);
+      const trailY = new Float32Array(TRAIL_CAP);
+      let trailHead = 0;
+      let trailLen = 0;
 
       let score = 0;
       let gatesPassed = 0;
@@ -94,10 +108,6 @@
       let rafId = 0;
       let lastTs = 0;
 
-      for (let i = 0; i < 16; i++) {
-        buildings.push({ x: i * 48, w: 32 + (i * 13) % 24, h: 65 + ((i * 37) % 110) });
-      }
-
       function updateHud() {
         hud.setScore(score);
         hud.setExtra('GATES', gatesPassed);
@@ -110,7 +120,8 @@
         stars = [];
         particles = [];
         popups = [];
-        trail = [];
+        trailHead = 0;
+        trailLen = 0;
         score = 0;
         gatesPassed = 0;
         starsCaught = 0;
@@ -229,9 +240,15 @@
         bird.vy = Math.min(520, bird.vy + gravity * dt);
         bird.y += bird.vy * dt;
 
-        trail.push({ x: bird.x, y: bird.y });
-        if (trail.length > 14) trail.shift();
-        for (let i = 0; i < trail.length; i++) trail[i].x -= speed * dt;
+        const dxStep = speed * dt;
+        for (let i = 0; i < trailLen; i++) {
+          const idx = (trailHead - trailLen + i + TRAIL_CAP) % TRAIL_CAP;
+          trailX[idx] -= dxStep;
+        }
+        trailX[trailHead] = bird.x;
+        trailY[trailHead] = bird.y;
+        trailHead = (trailHead + 1) % TRAIL_CAP;
+        if (trailLen < TRAIL_CAP) trailLen++;
 
         if (bird.y - bird.r < 0) {
           bird.y = bird.r;
@@ -304,8 +321,9 @@
       }
 
       function draw(dt) {
-        ctx.save();
-        if (shakeTime > 0) {
+        const hasShake = shakeTime > 0;
+        if (hasShake) {
+          ctx.save();
           const m = (shakeTime / 0.3) * 7;
           ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
         }
@@ -313,17 +331,11 @@
         // Baked sky gradient
         ctx.drawImage(skyLayer, 0, 0);
 
-        // Parallax skyline
-        ctx.fillStyle = 'rgba(236, 72, 153, 0.08)';
-        const wrapW = 16 * 48;
-        const bgOff = (scrollX * 0.22) % wrapW;
-        for (let pass = 0; pass < 2; pass++) {
-          for (let i = 0; i < buildings.length; i++) {
-            const b = buildings[i];
-            const bx = b.x - bgOff + pass * wrapW;
-            if (bx + b.w < 0 || bx > W) continue;
-            ctx.fillRect(bx, H - GROUND_H - b.h, b.w, b.h);
-          }
+        // Parallax skyline (2 blits instead of 16 fillRects!)
+        const bgOff = (scrollX * 0.22) % SKY_WRAP;
+        ctx.drawImage(skylineLayer, -bgOff, H - GROUND_H - 180);
+        if (SKY_WRAP - bgOff < W) {
+          ctx.drawImage(skylineLayer, SKY_WRAP - bgOff, H - GROUND_H - 180);
         }
 
         // Pipes (zero shadowBlur!)
@@ -385,15 +397,21 @@
         }
         ctx.stroke();
 
-        // Ribbon trail
-        for (let i = 1; i < trail.length; i++) {
-          const ratio = i / trail.length;
-          ctx.strokeStyle = 'rgba(236, 72, 153, ' + (ratio * 0.55) + ')';
-          ctx.lineWidth = ratio * 8;
-          ctx.beginPath();
-          ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
-          ctx.lineTo(trail[i].x, trail[i].y);
-          ctx.stroke();
+        // Ribbon trail (zero-GC circular buffer!)
+        if (trailLen > 1) {
+          const baseIdx = (trailHead - trailLen + TRAIL_CAP) % TRAIL_CAP;
+          let prevIdx = baseIdx;
+          for (let i = 1; i < trailLen; i++) {
+            const curIdx = (baseIdx + i) % TRAIL_CAP;
+            const ratio = i / trailLen;
+            ctx.strokeStyle = 'rgba(236, 72, 153, ' + (ratio * 0.55) + ')';
+            ctx.lineWidth = ratio * 8;
+            ctx.beginPath();
+            ctx.moveTo(trailX[prevIdx], trailY[prevIdx]);
+            ctx.lineTo(trailX[curIdx], trailY[curIdx]);
+            ctx.stroke();
+            prevIdx = curIdx;
+          }
         }
 
         // Cyber Bird (cached glow halo behind bird, zero shadowBlur!)
@@ -462,15 +480,17 @@
           ctx.fillText('게이트 6개 이후부터 움직이는 파이프 등장', W / 2, H / 2 + 100);
         }
 
-        ctx.restore();
+        if (hasShake) ctx.restore();
       }
 
       function loop(ts) {
         if (destroyed) return;
         const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
         lastTs = ts;
-        update(dt);
-        draw(dt);
+        if (!paused) {
+          update(dt);
+          draw(dt);
+        }
         rafId = requestAnimationFrame(loop);
       }
 

@@ -86,6 +86,27 @@
       const canvas = stageEl.querySelector('canvas');
       const ctx = GFX.setupCanvas(canvas, W, H, 'min(100%, 500px)');
 
+      // Pre-bake block sprites per color & size (1 blit instead of 4 fillRects per cell!)
+      const blockSprites = Object.create(null);
+      const miniSprites = Object.create(null);
+      function bakeBlockSprite(color, size) {
+        return GFX.createSprite(size, size, function (c) {
+          c.fillStyle = color;
+          c.fillRect(1, 1, size - 2, size - 2);
+          c.fillStyle = 'rgba(255,255,255,0.3)';
+          c.fillRect(1, 1, size - 2, 3);
+          c.fillRect(1, 1, 3, size - 2);
+          c.fillStyle = 'rgba(0,0,0,0.32)';
+          c.fillRect(1, size - 4, size - 2, 3);
+        });
+      }
+      PIECE_KEYS.forEach(function (k) {
+        const col = SHAPES[k].color;
+        blockSprites[col] = bakeBlockSprite(col, CELL);
+        miniSprites[col] = bakeBlockSprite(col, 18);
+      });
+      blockSprites['#ffffff'] = bakeBlockSprite('#ffffff', CELL);
+
       // Pre-bake static cabinet panels & 10x20 grid onto offscreen layer!
       const bgLayer = GFX.createLayer(W, H, function (c) {
         c.fillStyle = '#060914';
@@ -151,6 +172,8 @@
       let current = null;
       let holdType = null;
       let holdUsed = false;
+      let cachedGhostY = 0;
+      let ghostDirty = true;
 
       let score = 0;
       let lines = 0;
@@ -270,6 +293,7 @@
       function spawnNextPiece(typeOverride) {
         const type = typeOverride || pullFromQueue();
         current = makePiece(type);
+        ghostDirty = true;
         lockTimer = 0;
         dropAcc = 0;
         if (collides(current, 0, 0)) {
@@ -362,6 +386,7 @@
         beginIfNeeded();
         if (!collides(current, dx, 0)) {
           current.x += dx;
+          ghostDirty = true;
           lockTimer = 0;
           Arcade.Audio.playClick();
         }
@@ -380,6 +405,7 @@
             current.matrix = rotated;
             current.x += ox;
             current.y += oy;
+            ghostDirty = true;
             lockTimer = 0;
             Arcade.Audio.playClick();
             return;
@@ -432,9 +458,13 @@
       }
 
       function getGhostY() {
-        let gy = current.y;
-        while (!collides(current, 0, gy - current.y + 1)) gy++;
-        return gy;
+        if (ghostDirty) {
+          let gy = current.y;
+          while (!collides(current, 0, gy - current.y + 1)) gy++;
+          cachedGhostY = gy;
+          ghostDirty = false;
+        }
+        return cachedGhostY;
       }
 
       function resetGame() {
@@ -463,16 +493,16 @@
         updateHud();
       }
 
-      // Zero save/restore per block!
+      // Single pre-baked sprite blit per block!
       function drawBlock(px, py, size, color, alpha) {
+        const sp = size === CELL ? blockSprites[color] : miniSprites[color];
         if (alpha != null && alpha !== 1) ctx.globalAlpha = alpha;
-        ctx.fillStyle = color;
-        ctx.fillRect(px + 1, py + 1, size - 2, size - 2);
-        ctx.fillStyle = 'rgba(255,255,255,0.3)';
-        ctx.fillRect(px + 1, py + 1, size - 2, 3);
-        ctx.fillRect(px + 1, py + 1, 3, size - 2);
-        ctx.fillStyle = 'rgba(0,0,0,0.32)';
-        ctx.fillRect(px + 1, py + size - 4, size - 2, 3);
+        if (sp) {
+          ctx.drawImage(sp, px, py);
+        } else {
+          ctx.fillStyle = color;
+          ctx.fillRect(px + 1, py + 1, size - 2, size - 2);
+        }
         if (alpha != null && alpha !== 1) ctx.globalAlpha = 1;
       }
 
@@ -527,8 +557,9 @@
       }
 
       function draw(dt) {
-        ctx.save();
-        if (shakeTime > 0) {
+        const hasShake = shakeTime > 0;
+        if (hasShake) {
+          ctx.save();
           const mag = (shakeTime / 0.22) * 5;
           ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
         }
@@ -629,15 +660,17 @@
           ctx.fillText('C 키로 블록 홀드 가능', BOARD_X + bw / 2, BOARD_Y + 256);
         }
 
-        ctx.restore();
+        if (hasShake) ctx.restore();
       }
 
       function loop(ts) {
         if (destroyed) return;
         const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
         lastTs = ts;
-        update(dt);
-        draw(dt);
+        if (!paused) {
+          update(dt);
+          draw(dt);
+        }
         rafId = requestAnimationFrame(loop);
       }
 

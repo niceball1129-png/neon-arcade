@@ -54,12 +54,41 @@
       const jumpBtn = stageEl.querySelector('#run-jump-btn');
       const ctx = GFX.setupCanvas(canvas, W, H, 'min(100%, 720px)');
 
+      const SKY_WRAP = 16 * 54;
       const skyLayer = GFX.createLayer(W, H, function (c) {
         const g = c.createLinearGradient(0, 0, 0, GROUND_Y);
         g.addColorStop(0, '#060a14');
         g.addColorStop(1, '#101d24');
         c.fillStyle = g;
         c.fillRect(0, 0, W, H);
+        // Bake highway ground & top neon strip once!
+        c.fillStyle = '#070b17';
+        c.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+        c.strokeStyle = '#a3e635';
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.moveTo(0, GROUND_Y);
+        c.lineTo(W, GROUND_Y);
+        c.stroke();
+      });
+
+      // Pre-bake parallax building skyline onto 1 tileable offscreen canvas (2 blits instead of 16 fillRects!)
+      const skylineLayer = GFX.createSprite(SKY_WRAP, 140, function (c) {
+        c.fillStyle = 'rgba(163, 230, 53, 0.075)';
+        for (let i = 0; i < 16; i++) {
+          const bw = 34 + (i * 11) % 24;
+          const bh = 40 + ((i * 29) % 85);
+          c.fillRect(i * 54, 140 - bh, bw, bh);
+        }
+      });
+
+      // Pre-bake hover drone sprite (zero per-frame arcTo!)
+      const droneSprite = GFX.createSprite(42, 18, function (c) {
+        c.fillStyle = '#c084fc';
+        GFX.roundRect(c, 0, 0, 42, 18, 8);
+        c.fill();
+        c.fillStyle = '#f5d0fe';
+        c.fillRect(8, 4, 26, 4);
       });
 
       hud.setControlsHint(
@@ -74,12 +103,14 @@
       let coins = [];
       let particles = [];
       let popups = [];
-      let buildings = [];
 
       let speed = startSpeed;
       let dist = 0;
       let score = 0;
       let coinsGot = 0;
+      let lastHudScore = -1;
+      let lastHudDist = -1;
+      let lastHudCoins = -1;
       let spawnDist = 260;
       let duckHeld = false;
       let shakeTime = 0;
@@ -89,17 +120,25 @@
       let paused = false;
       let over = false;
       let destroyed = false;
+      let dirty = true;
       let rafId = 0;
       let lastTs = 0;
 
-      for (let i = 0; i < 16; i++) {
-        buildings.push({ x: i * 54, w: 34 + (i * 11) % 24, h: 40 + ((i * 29) % 85) });
-      }
-
-      function updateHud() {
-        hud.setScore(Math.floor(score));
-        hud.setExtra('DIST', Math.floor(dist) + 'm');
-        hud.setExtra2('COINS', coinsGot);
+      function updateHud(force) {
+        const sc = Math.floor(score);
+        const ds = Math.floor(dist);
+        if (force || sc !== lastHudScore) {
+          lastHudScore = sc;
+          hud.setScore(sc);
+        }
+        if (force || ds !== lastHudDist) {
+          lastHudDist = ds;
+          hud.setExtra('DIST', ds + 'm');
+        }
+        if (force || coinsGot !== lastHudCoins) {
+          lastHudCoins = coinsGot;
+          hud.setExtra2('COINS', coinsGot);
+        }
       }
 
       function spawnParticles(x, y, color, count) {
@@ -140,13 +179,15 @@
         started = false;
         paused = false;
         over = false;
+        dirty = true;
         hud.onPauseChange(false);
-        updateHud();
+        updateHud(true);
       }
 
       function beginRun() {
         if (started || over) return;
         started = true;
+        dirty = true;
         Arcade.Audio.playStart();
         hud.notifyStart();
       }
@@ -277,36 +318,21 @@
       }
 
       function draw(dt) {
-        ctx.save();
-        if (shakeTime > 0) {
+        const hasShake = shakeTime > 0;
+        if (hasShake) {
+          ctx.save();
           const m = (shakeTime / 0.32) * 7;
           ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
         }
 
         ctx.drawImage(skyLayer, 0, 0);
 
-        // Parallax neon buildings
-        ctx.fillStyle = 'rgba(163, 230, 53, 0.075)';
-        const wrapW = 16 * 54;
-        const bgOff = (dist * 5) % wrapW;
-        for (let pass = 0; pass < 2; pass++) {
-          for (let i = 0; i < buildings.length; i++) {
-            const b = buildings[i];
-            const bx = b.x - bgOff + pass * wrapW;
-            if (bx + b.w < 0 || bx > W) continue;
-            ctx.fillRect(bx, GROUND_Y - b.h, b.w, b.h);
-          }
+        // Parallax neon buildings (2 offscreen blits instead of 16 fillRects!)
+        const bgOff = (dist * 5) % SKY_WRAP;
+        ctx.drawImage(skylineLayer, -bgOff, GROUND_Y - 140);
+        if (SKY_WRAP - bgOff < W) {
+          ctx.drawImage(skylineLayer, SKY_WRAP - bgOff, GROUND_Y - 140);
         }
-
-        // Neon highway ground
-        ctx.fillStyle = '#070b17';
-        ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
-        ctx.strokeStyle = '#a3e635';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(0, GROUND_Y);
-        ctx.lineTo(W, GROUND_Y);
-        ctx.stroke();
 
         // Moving perspective stripes
         const stripeOff = (dist * 22) % 44;
@@ -325,16 +351,13 @@
           GFX.drawGlowDot(ctx, c.x, c.y, '#fbbf24', c.r, true);
         }
 
-        // Obstacles
+        // Obstacles (cached sprite for drones!)
         for (let i = 0; i < obstacles.length; i++) {
           const o = obstacles[i];
-          ctx.fillStyle = o.color;
           if (o.kind === 'drone') {
-            GFX.roundRect(ctx, o.x, o.y, o.w, o.h, 8);
-            ctx.fill();
-            ctx.fillStyle = '#f5d0fe';
-            ctx.fillRect(o.x + 8, o.y + 4, o.w - 16, 4);
+            ctx.drawImage(droneSprite, o.x, o.y);
           } else {
+            ctx.fillStyle = o.color;
             ctx.beginPath();
             ctx.moveTo(o.x, o.y + o.h);
             ctx.lineTo(o.x + o.w * 0.5, o.y);
@@ -369,31 +392,35 @@
         }
 
         // Particles
-        for (let i = particles.length - 1; i >= 0; i--) {
-          const p = particles[i];
-          p.life -= dt;
-          if (p.life <= 0) { GFX.swapRemove(particles, i); continue; }
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
-          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-          ctx.fillStyle = p.color;
-          ctx.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
+        if (particles.length > 0) {
+          for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.life -= dt;
+            if (p.life <= 0) { GFX.swapRemove(particles, i); continue; }
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
+          }
+          ctx.globalAlpha = 1;
         }
-        ctx.globalAlpha = 1;
 
         // Popups
-        ctx.font = '800 13px "JetBrains Mono", monospace';
-        ctx.textAlign = 'center';
-        for (let i = popups.length - 1; i >= 0; i--) {
-          const pop = popups[i];
-          pop.life -= dt;
-          if (pop.life <= 0) { GFX.swapRemove(popups, i); continue; }
-          pop.y -= 28 * dt;
-          ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
-          ctx.fillStyle = pop.color;
-          ctx.fillText(pop.text, pop.x, pop.y);
+        if (popups.length > 0) {
+          ctx.font = '800 13px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          for (let i = popups.length - 1; i >= 0; i--) {
+            const pop = popups[i];
+            pop.life -= dt;
+            if (pop.life <= 0) { GFX.swapRemove(popups, i); continue; }
+            pop.y -= 28 * dt;
+            ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
+            ctx.fillStyle = pop.color;
+            ctx.fillText(pop.text, pop.x, pop.y);
+          }
+          ctx.globalAlpha = 1;
         }
-        ctx.globalAlpha = 1;
 
         if (!started && !over) {
           ctx.fillStyle = 'rgba(6, 10, 20, 0.78)';
@@ -401,6 +428,7 @@
           ctx.strokeStyle = 'rgba(163, 230, 53, 0.6)';
           ctx.lineWidth = 1.5;
           ctx.strokeRect(W / 2 - 190, H / 2 - 38, 380, 74);
+          ctx.textAlign = 'center';
           ctx.fillStyle = '#f8fafc';
           ctx.font = '800 17px sans-serif';
           ctx.fillText(isMob ? '점프 버튼을 탭해 질주 시작!' : 'SPACE / ↑ 또는 클릭으로 질주 시작!', W / 2, H / 2 - 6);
@@ -409,7 +437,8 @@
           ctx.fillText('보라색 드론 아래는 ↓ 슬라이드로 피하세요!', W / 2, H / 2 + 18);
         }
 
-        ctx.restore();
+        if (hasShake) ctx.restore();
+        dirty = false;
       }
 
       function loop(ts) {
@@ -418,7 +447,9 @@
         lastTs = ts;
         if (!paused) {
           update(dt);
-          draw(dt);
+          if (started && !over) dirty = true;
+          else if (shakeTime > 0 || particles.length > 0 || popups.length > 0) dirty = true;
+          if (dirty) draw(dt);
         }
         rafId = requestAnimationFrame(loop);
       }

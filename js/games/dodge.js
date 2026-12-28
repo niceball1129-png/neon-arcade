@@ -79,6 +79,10 @@
       let wave = 1;
       let shields = 3;
       let nova = 50;
+      let lastHudScore = -1;
+      let lastHudShields = -1;
+      let lastHudNova = -1;
+      let lastHudReady = null;
       let grazes = 0;
       let orbsCollected = 0;
       let spawnTimers = { bullet: 0, spiral: 2.5, seeker: 4.5, laser: 7.5, orb: 1.0 };
@@ -100,16 +104,27 @@
         });
       }
 
-      function updateHud() {
+      function updateHud(force) {
+        const sc = Math.floor(score);
         const novaInt = Math.min(100, Math.floor(nova));
-        hud.setScore(score);
-        hud.setExtra('SHIELD', '◆'.repeat(Math.max(0, shields)) || '0');
-        hud.setExtra2('NOVA', novaInt + '%');
-        if (novaBtn) {
-          const ready = novaInt >= 100 && started && !over;
-          novaBtn.disabled = !ready;
-          novaBtn.classList.toggle('is-ready', ready);
-          novaBtn.textContent = ready ? '⚡ NOVA 충격파 발동!' : '⚡ NOVA 충전 중 (' + novaInt + '%)';
+        if (force || sc !== lastHudScore) {
+          lastHudScore = sc;
+          hud.setScore(sc);
+        }
+        if (force || shields !== lastHudShields) {
+          lastHudShields = shields;
+          hud.setExtra('SHIELD', '◆'.repeat(Math.max(0, shields)) || '0');
+        }
+        const ready = novaInt >= 100 && started && !over;
+        if (force || novaInt !== lastHudNova || ready !== lastHudReady) {
+          lastHudNova = novaInt;
+          lastHudReady = ready;
+          hud.setExtra2('NOVA', novaInt + '%');
+          if (novaBtn) {
+            novaBtn.disabled = !ready;
+            novaBtn.classList.toggle('is-ready', ready);
+            novaBtn.textContent = ready ? '⚡ NOVA 충격파 발동!' : '⚡ NOVA 충전 중 (' + novaInt + '%)';
+          }
         }
       }
 
@@ -136,7 +151,7 @@
         over = false;
         shakeTime = 0;
         hud.onPauseChange(false);
-        updateHud();
+        updateHud(true);
       }
 
       function beginRun() {
@@ -510,8 +525,9 @@
       }
 
       function draw(dt) {
-        ctx.save();
-        if (shakeTime > 0) {
+        const hasShake = shakeTime > 0;
+        if (hasShake) {
+          ctx.save();
           const m = (shakeTime / 0.32) * 8;
           ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
         }
@@ -519,15 +535,13 @@
         ctx.fillStyle = '#050814';
         ctx.fillRect(0, 0, W, H);
 
-        // Batched Starfield draw
-        ctx.fillStyle = 'rgba(148, 163, 184, 0.36)';
-        ctx.beginPath();
+        // Fast pixel-rect starfield (zero arc tessellation!)
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.38)';
         for (let i = 0; i < stars.length; i++) {
           const s = stars[i];
-          ctx.moveTo(s.x + s.r, s.y);
-          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          const sz = s.r * 1.7;
+          ctx.fillRect(s.x, s.y, sz, sz);
         }
-        ctx.fill();
 
         ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
         ctx.font = '700 12px "JetBrains Mono", monospace';
@@ -676,15 +690,17 @@
           ctx.fillText('황금 에너지 코어를 먹어 NOVA를 100% 충전하세요', W / 2, H / 2 + 98);
         }
 
-        ctx.restore();
+        if (hasShake) ctx.restore();
       }
 
       function loop(ts) {
         if (destroyed) return;
         const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
         lastTs = ts;
-        update(dt);
-        draw(dt);
+        if (!paused) {
+          update(dt);
+          draw(dt);
+        }
         rafId = requestAnimationFrame(loop);
       }
 

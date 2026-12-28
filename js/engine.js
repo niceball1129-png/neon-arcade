@@ -134,7 +134,7 @@
     arr.pop();
   }
 
-  // Bake static background layer once onto an offscreen canvas
+  // Bake static background layer once onto an offscreen canvas (opaque)
   function createLayer(w, h, drawFn) {
     const off = makeOffscreen(w, h);
     const octx = off.getContext('2d', { alpha: false });
@@ -142,9 +142,18 @@
     return off;
   }
 
+  // Bake reusable transparent sprite / layer once onto an offscreen canvas
+  function createSprite(w, h, drawFn) {
+    const off = makeOffscreen(w, h);
+    const octx = off.getContext('2d');
+    drawFn(octx, w, h);
+    return off;
+  }
+
   window.Arcade.GFX = {
     setupCanvas: setupHiDPICanvas,
     createLayer: createLayer,
+    createSprite: createSprite,
     roundRect: drawRoundRectPath,
     swapRemove: swapRemove,
     drawGlowDot: function (ctx, x, y, color, radius, withCore) {
