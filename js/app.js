@@ -4,14 +4,15 @@
   const GAME_ORDER = [
     'snake', 'breakout', 'game2048', 'rhythm', 'dodge',
     'tetris', 'minesweeper', 'survivor', 'flappy', 'aimrush',
-    'pong', 'invaders', 'memory', 'reversi', 'clicker'
+    'pong', 'invaders', 'memory', 'reversi', 'clicker',
+    'stack', 'runner', 'gomoku', 'cardmatch', 'whack'
   ];
 
   const CATEGORIES = [
     { id: 'all', label: '전체', match: function () { return true; } },
-    { id: 'arcade', label: '아케이드 · 스포츠', match: function (g) { return ['snake', 'breakout', 'flappy', 'pong'].indexOf(g.meta.id) !== -1; } },
-    { id: 'action', label: '액션 · 슈팅', match: function (g) { return ['dodge', 'survivor', 'invaders'].indexOf(g.meta.id) !== -1; } },
-    { id: 'puzzle', label: '퍼즐 · 보드', match: function (g) { return ['game2048', 'tetris', 'minesweeper', 'memory', 'reversi'].indexOf(g.meta.id) !== -1; } },
+    { id: 'arcade', label: '아케이드 · 런', match: function (g) { return ['snake', 'breakout', 'flappy', 'pong', 'stack', 'runner'].indexOf(g.meta.id) !== -1; } },
+    { id: 'action', label: '액션 · 슈팅', match: function (g) { return ['dodge', 'survivor', 'invaders', 'whack'].indexOf(g.meta.id) !== -1; } },
+    { id: 'puzzle', label: '퍼즐 · 보드', match: function (g) { return ['game2048', 'tetris', 'minesweeper', 'memory', 'reversi', 'gomoku', 'cardmatch'].indexOf(g.meta.id) !== -1; } },
     { id: 'speed', label: '리듬 · 타이쿤', match: function (g) { return ['rhythm', 'aimrush', 'clicker'].indexOf(g.meta.id) !== -1; } }
   ];
 
@@ -142,6 +143,7 @@
 
   window.Arcade.getPlatform = function () { return currentPlatform; };
   window.Arcade.isMobileMode = function () { return currentPlatform === 'mobile'; };
+  window.Arcade.isQuickGuideOpen = function () { return isQuickGuideOpen; };
 
   function applyPlatformUI(mode) {
     currentPlatform = mode === 'mobile' ? 'mobile' : 'pc';
@@ -476,7 +478,12 @@
       invaders: [{ keys: '하단 슬라이드 패드', desc: '전투기 이동 · 빨간 UFO 격추 시 트리플 샷' }],
       memory: [{ keys: '네온 패드 터치', desc: '빛난 순서대로(또는 역순) 패드 입력' }],
       reversi: [{ keys: '반짝이는 칸 터치', desc: '상대 디스크를 감싸 뒤집기' }],
-      clicker: [{ keys: '코어 연타 · 업그레이드 터치', desc: 'FEVER x3 발동 & 황금 SURGE 획득' }]
+      clicker: [{ keys: '코어 연타 · 업그레이드 터치', desc: 'FEVER x3 발동 & 황금 SURGE 획득' }],
+      stack: [{ keys: '화면 / 하단 버튼 탭', desc: '왕복하는 블록을 정확히 쌓아 올리기' }],
+      runner: [{ keys: '우측 점프 · 좌측 슬라이드', desc: '2단 점프 & 드론 아래 슬라이드 회피' }],
+      gomoku: [{ keys: '교차점 터치', desc: '가로·세로·대각선 5목 먼저 완성하기' }],
+      cardmatch: [{ keys: '카드 두 장 터치', desc: '같은 네온 심볼 짝 찾아 연속 매치' }],
+      whack: [{ keys: '튀어나오는 봇 터치', desc: '황금 봇(+1.5초) 우선 · 폭탄(💣) 회피' }]
     };
 
     const ctrlList = isMob && mobControls[gameId] ? mobControls[gameId] : guide.controls.slice(0, 2);

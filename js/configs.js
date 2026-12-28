@@ -472,6 +472,146 @@
           ]
         }
       ]
+    },
+
+    stack: {
+      options: [
+        {
+          key: 'difficulty',
+          label: '난이도 (이동 속도)',
+          default: 'normal',
+          choices: [
+            { value: 'easy', label: '쉬움', sub: '천천히 이동 · 0.85x' },
+            { value: 'normal', label: '보통', sub: '표준 속도 · 1.0x' },
+            { value: 'hard', label: '어려움', sub: '초고속 · 1.5x' }
+          ]
+        },
+        {
+          key: 'precision',
+          label: 'PERFECT 판정 여유',
+          default: 'normal',
+          choices: [
+            { value: 'relaxed', label: '넉넉함', sub: '콤보 유지 쉬움' },
+            { value: 'normal', label: '표준', sub: '기본 판정' },
+            { value: 'strict', label: '정밀', sub: '칼타이밍 · 1.3x' }
+          ]
+        }
+      ]
+    },
+
+    runner: {
+      options: [
+        {
+          key: 'difficulty',
+          label: '난이도 (주행 속도)',
+          default: 'normal',
+          choices: [
+            { value: 'easy', label: '쉬움', sub: '느긋한 페이스 · 0.85x' },
+            { value: 'normal', label: '보통', sub: '표준 질주 · 1.0x' },
+            { value: 'hard', label: '어려움 (하이퍼)', sub: '초고속 질주 · 1.5x' }
+          ]
+        },
+        {
+          key: 'doubleJump',
+          label: '더블 점프',
+          default: 'on',
+          choices: [
+            { value: 'on', label: '허용 (2단 점프)', sub: '화려한 공중 회피' },
+            { value: 'off', label: '금지 (원점프)', sub: '클래식 하드코어 · 1.3x' }
+          ]
+        }
+      ]
+    },
+
+    gomoku: {
+      options: [
+        {
+          key: 'mode',
+          label: '대전 모드 & AI 난이도',
+          default: 'normal',
+          choices: [
+            { value: 'easy', label: 'AI 쉬움', sub: '가벼운 대국 · 0.85x' },
+            { value: 'normal', label: 'AI 보통', sub: '공격·수비 균형 AI' },
+            { value: 'hard', label: 'AI 어려움', sub: '위협·쌍삼 탐색 · 1.6x' },
+            { value: '2p', label: '2P 로컬 대전', sub: '번갈아 5목 대결' }
+          ]
+        },
+        {
+          key: 'boardSize',
+          label: '오목판 크기',
+          default: '13',
+          choices: [
+            { value: '13', label: '13×13 (빠른 대국)', sub: '모바일 터치 추천' },
+            { value: '15', label: '15×15 (정식판)', sub: '클래식 오목판' }
+          ]
+        },
+        {
+          key: 'firstTurn',
+          label: '선공 선택 (AI전)',
+          default: 'player',
+          choices: [
+            { value: 'player', label: '플레이어 선공', sub: '시안 먼저 착수' },
+            { value: 'ai', label: 'AI 선공', sub: '핑크 후공 도전' }
+          ]
+        }
+      ]
+    },
+
+    cardmatch: {
+      options: [
+        {
+          key: 'difficulty',
+          label: '난이도 (카드 수)',
+          default: 'normal',
+          choices: [
+            { value: 'easy', label: '쉬움 4×3', sub: '6쌍 · 가볍게 시작' },
+            { value: 'normal', label: '보통 4×4', sub: '8쌍 · 표준 퍼즐' },
+            { value: 'hard', label: '어려움 5×4', sub: '10쌍 · 1.6x' }
+          ]
+        },
+        {
+          key: 'preview',
+          label: '시작 전 2초 미리보기',
+          default: 'on',
+          choices: [
+            { value: 'on', label: '켜기', sub: '2초 동안 전체 공개' },
+            { value: 'off', label: '끄기', sub: '암기력 도전 · 1.3x' }
+          ]
+        }
+      ]
+    },
+
+    whack: {
+      options: [
+        {
+          key: 'difficulty',
+          label: '난이도 (출현 속도)',
+          default: 'normal',
+          choices: [
+            { value: 'easy', label: '쉬움', sub: '여유로운 출현 · 0.85x' },
+            { value: 'normal', label: '보통', sub: '표준 속도 · 1.0x' },
+            { value: 'hard', label: '어려움', sub: '초고속 다중 출현 · 1.5x' }
+          ]
+        },
+        {
+          key: 'duration',
+          label: '제한 시간',
+          default: '30',
+          choices: [
+            { value: '30', label: '30초 러시', sub: '단기 폭발전' },
+            { value: '60', label: '60초 마라톤', sub: '집중력 승부' }
+          ]
+        },
+        {
+          key: 'bombs',
+          label: '폭탄 봇 (💣)',
+          default: 'on',
+          choices: [
+            { value: 'on', label: '켜기', sub: '폭탄 피하기 포함' },
+            { value: 'off', label: '끄기', sub: '순수 스피드전' }
+          ]
+        }
+      ]
     }
   };
 
